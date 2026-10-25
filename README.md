@@ -1,4 +1,4 @@
-# NootedRed ![Workflow Status](https://git.chefkiss.dev/AppleHax/NootedRed/actions/workflows/main.yml/badge.svg?style=flat-square) [![Release Badge](https://img.shields.io/gitea/v/release/AppleHax/NootedRed?gitea_url=https%3A%2F%2Fgit.chefkiss.dev&include_prereleases&sort=semver&style=for-the-badge&color=red)](https://git.chefkiss.dev/AppleHax/NootedRed/releases) ![Written by humans, not AI](https://img.shields.io/badge/written_by_humans-not_ai-blue?style=flat-square)
+# NootedRed ![Workflow Status](https://git.chefkiss.dev/AppleHax/NootedRed/actions/workflows/main.yml/badge.svg?style=flat-square) [![Release Badge](https://img.shields.io/gitea/v/release/AppleHax/NootedRed?gitea_url=https%3A%2F%2Fgit.chefkiss.dev&include_prereleases&sort=semver&style=flat-square&color=red)](https://git.chefkiss.dev/AppleHax/NootedRed/releases) ![Written by humans, not AI](https://img.shields.io/badge/written_by_humans-not_ai-blue?style=flat-square)
 
 > [!CAUTION]
 > Please consider donating: donations help me stay alive and pay costs; if the Hackintosh projects don't receive funding, I will (have to) stop working on them.
