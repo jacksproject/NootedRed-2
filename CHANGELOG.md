@@ -14,7 +14,7 @@
 > Use the `RELEASE` build. `RESEARCH_RELEASE` is `DEBUG` with optimisations.
 > The latter two will be way slower and inefficient than the former build. Use them **only** when debugging an issue with NootedRed.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.9...v0.8.10
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.9...v0.8.10
 
 ## v0.8.9 (15/05/2026)
 
@@ -42,7 +42,7 @@
 > Use the `RELEASE` build. `RESEARCH_RELEASE` is `DEBUG` with optimisations.
 > The latter two will be way slower and inefficient than the former build. Use them **only** when debugging an issue with NootedRed.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.8...v0.8.9
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.8...v0.8.9
 
 ## v0.8.8 (12/05/2026)
 
@@ -60,7 +60,7 @@
 > Use the `RELEASE` build. `RESEARCH_RELEASE` is `DEBUG` with optimisations.
 > The latter two will be way slower and inefficient than the former build. Use them **only** when debugging an issue with NootedRed.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.7...v0.8.8
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.7...v0.8.8
 
 ## v0.8.7 (12/05/2026)
 
@@ -75,7 +75,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.6...v0.8.7
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.6...v0.8.7
 
 ## v0.8.6 (11/05/2026)
 
@@ -85,7 +85,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.5...v0.8.6
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.5...v0.8.6
 
 ## v0.8.5 (11/05/2026)
 
@@ -96,7 +96,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.4-2...v0.8.5
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.4-2...v0.8.5
 
 ## v0.8.4 (10/05/2026)
 
@@ -122,7 +122,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.3...v0.8.4-2
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.3...v0.8.4-2
 
 ## v0.8.3 (24/12/2025)
 
@@ -151,7 +151,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.2...v0.8.3
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.2...v0.8.3
 
 ## v0.8.2 (20/11/2025)
 
@@ -166,7 +166,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.1...v0.8.2
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.1...v0.8.2
 
 ## v0.8.1 (17/11/2025)
 
@@ -183,7 +183,7 @@
 
 **NOTE:** The "Research Release" and "Debug" builds will be way slower and inefficient than the "Release" build. Do not use them if not debugging an issue with the software.
 
-**Full Changelog**: https://github.com/ChefKissInc/NootedRed/compare/v0.8.0...v0.8.1
+**Full Changelog**: https://git.chefkiss.dev/AppleHax/NootedRed/compare/v0.8.0...v0.8.1
 
 ## v0.8.0 (15/11/2025)
 

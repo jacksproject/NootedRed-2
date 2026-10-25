@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "*"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest-kext
+    permissions:
+      contents: write
+    env:
+      AppleForgePath: ${{ gitea.workspace }}/AppleForge
+    steps:
+      - uses: actions/checkout@v6
+      - run: git clone --recurse-submodules https://git.chefkiss.dev/AppleHax/AppleForge.git
+      - run: xmake f -m debug -y && xmake -y
+      - run: xmake f -m releasedbg -y && xmake -y
+      - run: xmake f -m release -y && xmake -y
+      - name: Upload to Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Artifacts
+          path: build/*/*/*/*.zip
+      - name: Upload build
+        if: startsWith(gitea.ref, 'refs/tags/')
+        env:
+          GITEA_INSTANCE_URL: ${{ gitea.server_url }}
+          GITEA_TOKEN: ${{ gitea.token }}
+          TAG: ${{ gitea.ref_name }}
+          REPO: ${{ gitea.repository }}
+        run: |
+          set -eu
+          shopt -s nullglob
+          files=(build/*/*/*/*.zip)
+          [ ${#files[@]} -gt 0 ] || { echo "No zip files found"; exit 1; }
+          NOTES=$(awk -v ver="$TAG" '
+            $0 ~ "^## " ver "([[:space:]]|$)" {flag=1; next}
+            /^## / {flag=0}
+            flag
+          ' CHANGELOG.md | sed 's/^### /## /')
+
+          [ -n "$NOTES" ] || {
+            echo "No changelog entry found for $TAG"
+            exit 1
+          }
+
+          assets=()
+          for f in "${files[@]}"; do assets+=(--asset "$f"); done
+
+          tea releases create "$TAG" --repo "$REPO" --title "$TAG" --note "$NOTES" --draft "${assets[@]}"
+          tea releases edit "$TAG" --repo "$REPO" --draft=false
