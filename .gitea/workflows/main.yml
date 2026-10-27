@@ -20,9 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: git clone --recurse-submodules https://git.chefkiss.dev/AppleHax/AppleForge.git
-      - run: xmake f -m debug -y && xmake -y
-      - run: xmake f -m releasedbg -y && xmake -y
-      - run: xmake f -m release -y && xmake -y
+      - run: xmake f -m debug --toolchain=llvm --sdk=/opt/llvm -y && xmake -y
+      - run: xmake f -m releasedbg --toolchain=llvm --sdk=/opt/llvm -y && xmake -y
+      - run: xmake f -m release --toolchain=llvm --sdk=/opt/llvm -y && xmake -y
       - name: Upload to Artifacts
         uses: actions/upload-artifact@v7
         with:
