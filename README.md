@@ -1,15 +1,7 @@
 # NootedRed ![Workflow Status](https://git.chefkiss.dev/AppleHax/NootedRed/actions/workflows/main.yml/badge.svg?style=flat-square) [![Release Badge](https://img.shields.io/gitea/v/release/AppleHax/NootedRed?gitea_url=https%3A%2F%2Fgit.chefkiss.dev&include_prereleases&sort=semver&style=flat-square&color=red)](https://git.chefkiss.dev/AppleHax/NootedRed/releases) ![Written by humans, not AI](https://img.shields.io/badge/written_by_humans-not_ai-blue?style=flat-square)
 
 > [!CAUTION]
-> Please consider donating: donations help me stay alive and pay costs; if the Hackintosh projects don't receive funding, I will (have to) stop working on them.
->
-> PayPal or credit/debit card: https://ko-fi.com/chefkiss
->
-> BTC: `bc1qgu56kptepex2csuzl5nhzc4vxuj8c6ggjzhcem`
->
-> SOL: `4PJU3iB5rimN9BNcpzduvmTnptJyedZiAd23so33SAdi`
->
-> ETH: `0x038A25849c23Bc5A736484351a8B6Ad71bC46676`
+> Support ChefKiss: https://chefkiss.dev/donate/
 
 The macOS kernel extension for GPU bug fixes, QoL improvements, and extended hardware support.
 
