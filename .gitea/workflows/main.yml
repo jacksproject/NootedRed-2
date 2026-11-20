@@ -9,15 +9,23 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ gitea.workflow }}-${{ gitea.ref }}
+
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest-kext
     permissions:
       contents: write
+      packages: write
     env:
       AppleForgePath: ${{ gitea.workspace }}/AppleForge
     steps:
+      - name: Install gt
+        env:
+          GITEA_CLI_INSTALL_DIR: /usr/local/bin
+        run: curl -fsSL https://gitea.com/gitea/cli/raw/branch/main/scripts/install.sh | sh -s -- --nightly
       - uses: actions/checkout@v6
       - run: git clone --recurse-submodules https://git.chefkiss.dev/AppleHax/AppleForge.git
       - run: xmake f -m debug --toolchain=llvm --sdk=/opt/llvm -y && xmake -y
@@ -28,11 +36,27 @@ jobs:
         with:
           name: Artifacts
           path: build/*/*/*/*.zip
+      - name: Publish nightly
+        if: gitea.ref == 'refs/heads/master'
+        env:
+          GITEA_TOKEN: ${{ gitea.token }}
+          GITEA_CLI_HOST: ${{ gitea.server_url }}
+          GITEA_CLI_ERROR_FORMAT: json
+          GITEA_CLI_NO_UPDATE_NOTIFIER: 1
+        run: |
+          name='${{ gitea.event.repository.name }}'
+          owner='${{ gitea.repository_owner }}'
+          zip -j Artifacts.zip build/*/*/*/*.zip
+          if ! err=$(gt package delete generic "$name" nightly --owner "$owner" --yes --no-input 2>&1 >/dev/null); then
+            case $err in *'"status":404'*) ;; *) echo "$err" >&2; exit 1 ;; esac
+          fi
+          gt package upload "$name" nightly Artifacts.zip --owner "$owner" --no-input
       - name: Upload build
         if: startsWith(gitea.ref, 'refs/tags/')
         env:
           GITEA_INSTANCE_URL: ${{ gitea.server_url }}
           GITEA_TOKEN: ${{ gitea.token }}
+          GITEA_CLI_NO_UPDATE_NOTIFIER: 1
           TAG: ${{ gitea.ref_name }}
           REPO: ${{ gitea.repository }}
         run: |
@@ -51,8 +75,5 @@ jobs:
             exit 1
           }
 
-          assets=()
-          for f in "${files[@]}"; do assets+=(--asset "$f"); done
-
-          tea releases create "$TAG" --repo "$REPO" --title "$TAG" --note "$NOTES" --draft "${assets[@]}"
-          tea releases edit "$TAG" --repo "$REPO" --draft=false
+          printf '%s\n' "$NOTES" | gt release create "$TAG" "${files[@]}" --repo "$REPO" --notes-file - --draft --verify-tag --no-input
+          gt release publish "$TAG" --repo "$REPO" --no-input
