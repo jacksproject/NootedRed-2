@@ -18,7 +18,6 @@ jobs:
     runs-on: ubuntu-latest-kext
     permissions:
       contents: write
-      packages: write
     env:
       AppleForgePath: ${{ gitea.workspace }}/AppleForge
     steps:
@@ -39,7 +38,7 @@ jobs:
       - name: Publish nightly
         if: gitea.ref == 'refs/heads/master'
         env:
-          GITEA_TOKEN: ${{ gitea.token }}
+          GITEA_TOKEN: ${{ secrets.NIGHTLY_PACKAGE_TOKEN }}
           GITEA_CLI_HOST: ${{ gitea.server_url }}
           GITEA_CLI_ERROR_FORMAT: json
           GITEA_CLI_NO_UPDATE_NOTIFIER: 1
