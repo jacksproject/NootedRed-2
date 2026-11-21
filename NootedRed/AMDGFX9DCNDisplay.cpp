@@ -3,10 +3,10 @@
 //
 // Copyright (C) 2025-2026  ChefKiss.
 //
-// Licensed under the ChefKiss Open Knowledge License version 1.
+// Licensed under the ChefKiss Open Knowledge License version 2.
 //
 // This work is licensed to you under the terms of the ChefKiss Open Knowledge
-// License, either version 1 of the License, or (at your option) any later
+// License, either version 2 of the License, or (at your option) any later
 // version published by ChefKiss.
 //
 // This work may not be used to train or develop artificial intelligence,
@@ -19,7 +19,7 @@
 // ChefKiss Open Knowledge License for more details.
 //
 // You should have received a copy of the ChefKiss Open Knowledge License
-// along with this work.  If not, see https://git.chefkiss.dev/ChefKiss/OpenKnowledge/raw/branch/master/LICENSE-v1.md.
+// along with this work.  If not, see https://git.chefkiss.dev/ChefKiss/OpenKnowledge/raw/branch/master/LICENSE-v2.md.
 
 #include <AMDGFX9DCNDisplay.hpp>
 #include <GPUDriversAMD/Accel/HWAlignManager.hpp>
