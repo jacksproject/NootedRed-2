@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: write
     env:
@@ -25,29 +25,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build dependencies (xmake, llvm, lld, clang, zip)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends curl ca-certificates git unzip zip p7zip-full build-essential clang llvm lld
-          curl -fsSL https://xmake.io/shget.text | bash -s -- master || sudo apt-get install -y --no-install-recommends xmake
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install xmake
+        run: brew install xmake
 
       - name: Clone AppleForge
         run: git clone --recurse-submodules https://git.chefkiss.dev/AppleHax/AppleForge.git
 
-      - name: Configure LLVM toolchain path
-        run: |
-          LLVM_PREFIX=$(llvm-config --prefix 2>/dev/null || dirname $(dirname $(readlink -f $(which clang))))
-          echo "LLVM_SDK=$LLVM_PREFIX" >> "$GITHUB_ENV"
-
       - name: Build Debug
-        run: xmake f -m debug --toolchain=llvm --sdk="$LLVM_SDK" -y && xmake -y
+        run: xmake f -p macosx -a x86_64 -m debug -y && xmake -y
 
       - name: Build ReleaseDbg
-        run: xmake f -m releasedbg --toolchain=llvm --sdk="$LLVM_SDK" -y && xmake -y
+        run: xmake f -p macosx -a x86_64 -m releasedbg -y && xmake -y
 
       - name: Build Release
-        run: xmake f -m release --toolchain=llvm --sdk="$LLVM_SDK" -y && xmake -y
+        run: xmake f -p macosx -a x86_64 -m release -y && xmake -y
 
       - name: Upload to Artifacts
         uses: actions/upload-artifact@v4
