@@ -9,10 +9,14 @@
 // License, either version 2 of the License, or (at your option) any later
 // version published by ChefKiss.
 //
+// This work may not be used to train or develop artificial intelligence,
+// and may not be used with artificial intelligence in any other way. See
+// the ChefKiss Open Knowledge License for details.
+//
 // This work is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// ChefKiss Open Knowledge License for details.
+// ChefKiss Open Knowledge License for more details.
 //
 // You should have received a copy of the ChefKiss Open Knowledge License
 // along with this work.  If not, see https://git.chefkiss.dev/ChefKiss/OpenKnowledge/raw/branch/master/LICENSE-v2.md.
@@ -73,6 +77,16 @@ static bool isValidDisplayIndex(AMDRadeonX5000_AMDGFX9DCNDisplay* const self, co
 {
     return self != nullptr && fbIndex < self->supportedDisplayCount()
            && fbIndex < AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS;
+}
+
+static AMDSwapInterval resolveEffectiveSwapInterval(const AMDSwapInterval requestedInterval)
+{
+    const auto& nred = NRed::singleton();
+    if (nred.isImmediateFlipForced()) { return AMDSwapInterval::Immediate; }
+    if (nred.isSmoothFlipEnabled() && requestedInterval == AMDSwapInterval::Immediate) {
+        return AMDSwapInterval::VSync;
+    }
+    return requestedInterval;
 }
 
 void AMDRadeonX5000_AMDGFX9DCNDisplay::initDCNRegOffs()
@@ -207,21 +221,22 @@ void AMDRadeonX5000_AMDGFX9DCNDisplay::setCurrentDisplayOffset(AMDRadeonX5000_AM
     assert(regOffs.isValid);
     assert(expansion.regShiftsMasks.isValid);
 
-    const AMDSwapInterval targetInterval =
-        NRed::singleton().isSmoothFlipEnabled() ? AMDSwapInterval::VSync : AMDSwapInterval::Immediate;
+    const AMDSwapInterval targetInterval = resolveEffectiveSwapInterval(AMDSwapInterval::Immediate);
     self->setFlipControlRegister(self, fbIndex, targetInterval);
     self->getHWRegisters()->write(regOffs.hubpreqPrimarySurfaceAddressHigh,
                                   (value >> 32) & expansion.regShiftsMasks.primarySurfaceHi);
     self->getHWRegisters()->write(regOffs.hubpreqPrimarySurfaceAddress, value & 0xFFFFFFFF);
     expansion.lastSubmitFlipOffset = value;
 
-    constexpr UInt32 kMaxFlipPollIterations = 25000;
-    UInt32           pollCount              = 0;
-    while (pollCount < kMaxFlipPollIterations && self->isFlipPending(self, fbIndex)) {
-        IODelay(100);
+    const UInt32     pollDelayUs           = NRed::singleton().getFlipPollDelayUs();
+    constexpr UInt32 kMaxFlipPollTimeoutUs = 2500000;
+    const UInt32     maxIterations         = kMaxFlipPollTimeoutUs / (pollDelayUs != 0 ? pollDelayUs : 100);
+    UInt32           pollCount             = 0;
+    while (pollCount < maxIterations && self->isFlipPending(self, fbIndex)) {
+        IODelay(pollDelayUs);
         ++pollCount;
     }
-    if (pollCount >= kMaxFlipPollIterations) {
+    if (pollCount >= maxIterations) {
         DBGLOG("GFX9DCNDisplay", "Timed out waiting for flip completion on fbIndex=%u", fbIndex);
     }
 }
@@ -374,10 +389,7 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipParameters(
         }
     }
 
-    const AMDSwapInterval effectiveSwapInterval =
-        (NRed::singleton().isSmoothFlipEnabled() && swapInterval == AMDSwapInterval::Immediate) ?
-            AMDSwapInterval::VSync :
-            swapInterval;
+    const AMDSwapInterval effectiveSwapInterval = resolveEffectiveSwapInterval(swapInterval);
 
     switch (effectiveSwapInterval) {
         case AMDSwapInterval::Immediate: {
@@ -458,8 +470,9 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipControlRegisters(AMDRadeonX500
     displays[0]             = fbIndex;
     const auto displayCount = self->getMirroredDisplays(fbIndex, &displays[1]) + 1;
     assert(displayCount <= AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS);
-    const auto& expansion      = self->getExpansion();
-    const auto  flipControl    = HUBPREQ_FLIP_CONTROL_FLIP_TYPE(swapInterval == AMDSwapInterval::Immediate);
+    const auto& expansion = self->getExpansion();
+    const auto  flipControl =
+        HUBPREQ_FLIP_CONTROL_FLIP_TYPE(resolveEffectiveSwapInterval(swapInterval) == AMDSwapInterval::Immediate);
     UInt32      dwordCount     = 0;
     const auto& regShiftsMasks = expansion.regShiftsMasks;
     assert(regShiftsMasks.isValid);
@@ -553,6 +566,7 @@ void AMDRadeonX5000_AMDGFX9DCNDisplay::populateVFT(VFT& vft)
     constants.vftIsDisplayInterlaceEnabled(vftInner)          = isDisplayInterlaceEnabled;
     if (currentKernelVersion() >= MACOS_11) { constants.vftGetFlipOption(vftInner) = getFlipOption; }
 
+    if (currentKernelVersion() >= MACOS_26) { return; }
     if (currentKernelVersion() >= MACOS_13) { return; }
     constants.vftGetCurrentDisplayOffset(vftInner)   = getCurrentDisplayOffset;
     constants.vftSetCurrentDisplayOffset(vftInner)   = setCurrentDisplayOffset;

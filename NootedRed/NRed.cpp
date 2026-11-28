@@ -51,6 +51,7 @@
 #include <libkern/OSTypes.h>
 #include <libkern/c++/OSMetaClass.h>
 #include <mach/i386/vm_types.h>
+#include <pexpert/pexpert.h>
 
 static NRed moduleInstance;
 
@@ -66,7 +67,19 @@ void NRed::init()
 
     if (checkKernelArgument("-NRedSmooth")) {
         this->smoothFlipEnabled = true;
-        DBGLOG("NRed", "Smooth flip pacing enabled via -NRedSmooth");
+        DBGLOG("NRed", "Smooth VSync flip pacing enabled via -NRedSmooth");
+    }
+
+    if (checkKernelArgument("-NRedImmediateFlip")) {
+        this->immediateFlipForced = true;
+        this->smoothFlipEnabled   = false;
+        DBGLOG("NRed", "Immediate flip pacing forced via -NRedImmediateFlip");
+    }
+
+    UInt32 pollUs = 0;
+    if (PE_parse_boot_argn("-NRedPollUs", &pollUs, sizeof(pollUs)) && pollUs >= 10 && pollUs <= 5000) {
+        this->flipPollDelayUs = pollUs;
+        DBGLOG("NRed", "Flip poll interval set to %u us via -NRedPollUs", this->flipPollDelayUs);
     }
 
     Backlight::singleton().init();

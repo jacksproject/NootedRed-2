@@ -149,7 +149,9 @@ X5000::X5000()
             this->hasGetAllClockLimitsField  = 0xBE;
             this->dccDisplayableSupportField = 0xC0;
             this->hwChannelHWInterfaceField  = 0x20;
-            if (currentKernelVersion() >= MACOS_14) { this->hwChannelSubmitCommandBuffer = 0x188; }
+            if (currentKernelVersion() >= MACOS_26 || currentKernelVersion() >= MACOS_14) {
+                this->hwChannelSubmitCommandBuffer = 0x188;
+            }
             else {
                 this->hwChannelSubmitCommandBuffer = 0x190;
             }
@@ -236,27 +238,30 @@ void X5000::processKext(KernelPatcher& patcher, const size_t id, const mach_vm_a
     }
 
     if (currentKernelVersion() >= MACOS_14_4) {
-        const PenguinWizardry::MaskedLookupPatch patch{
+        const PenguinWizardry::MaskedLookupPatch addrLibPatch1404{
             &kextRadeonX5000,          kAddrLibCreateOriginal1404,    kAddrLibCreateOriginalMask1404,
             kAddrLibCreatePatched1404, kAddrLibCreatePatchedMask1404, 1};
-        PANIC_COND(!patch.apply(patcher, slide, size), "X5000", "Failed to apply 14.4+ Addr::Lib::Create patch");
+        PANIC_COND(!addrLibPatch1404.apply(patcher, slide, size), "X5000",
+                   "Failed to apply 14.4+ Addr::Lib::Create patch");
     }
     else if (currentKernelVersion() <= MACOS_10_15_X || currentKernelVersion() >= MACOS_13_4) {
-        const PenguinWizardry::MaskedLookupPatch patch{&kextRadeonX5000, kAddrLibCreateOriginal, kAddrLibCreatePatched,
-                                                       1};
-        PANIC_COND(!patch.apply(patcher, slide, size), "X5000", "Failed to apply Addr::Lib::Create patch");
+        const PenguinWizardry::MaskedLookupPatch addrLibPatch{&kextRadeonX5000, kAddrLibCreateOriginal,
+                                                              kAddrLibCreatePatched, 1};
+        PANIC_COND(!addrLibPatch.apply(patcher, slide, size), "X5000", "Failed to apply Addr::Lib::Create patch");
     }
 
     if (currentKernelVersion() <= MACOS_10_15_X) {
         if (currentKernelVersion().majorMatches(MACOS_10_15)) {
-            const PenguinWizardry::MaskedLookupPatch patch{&kextRadeonX5000, kCreateAccelChannelsOriginal,
-                                                           kCreateAccelChannelsPatched, 2};
-            PANIC_COND(!patch.apply(patcher, slide, size), "X5000", "Failed to patch createAccelChannels");
+            const PenguinWizardry::MaskedLookupPatch accelChannelsPatch1015{
+                &kextRadeonX5000, kCreateAccelChannelsOriginal, kCreateAccelChannelsPatched, 2};
+            PANIC_COND(!accelChannelsPatch1015.apply(patcher, slide, size), "X5000",
+                       "Failed to patch createAccelChannels");
         }
         else {
-            const PenguinWizardry::MaskedLookupPatch patch{&kextRadeonX5000, kCreateAccelChannelsOriginal10_14,
-                                                           kCreateAccelChannelsPatched10_14, 1};
-            PANIC_COND(!patch.apply(patcher, slide, size), "X5000", "Failed to patch createAccelChannels");
+            const PenguinWizardry::MaskedLookupPatch accelChannelsPatch1014{
+                &kextRadeonX5000, kCreateAccelChannelsOriginal10_14, kCreateAccelChannelsPatched10_14, 1};
+            PANIC_COND(!accelChannelsPatch1014.apply(patcher, slide, size), "X5000",
+                       "Failed to patch createAccelChannels");
         }
 
         // TODO: wait, what is this doing again?
@@ -267,7 +272,7 @@ void X5000::processKext(KernelPatcher& patcher, const size_t id, const mach_vm_a
             UInt32                                   replBpp64 = Dcn2NonBpp64SwModeMask1015 ^ Dcn2Bpp64SwModeMask1015;
             UInt32                                   findBpp64Pt2 = Dcn1Bpp64SwModeMask1015;
             UInt32                                   replBpp64Pt2 = Dcn2Bpp64SwModeMask1015;
-            const PenguinWizardry::MaskedLookupPatch patches[]    = {
+            const PenguinWizardry::MaskedLookupPatch swizzlePatches1015[] = {
                 {&kextRadeonX5000, reinterpret_cast<const UInt8*>(&findNonBpp64),
                  reinterpret_cast<const UInt8*>(&replNonBpp64), sizeof(UInt32), 2},
                 {&kextRadeonX5000, reinterpret_cast<const UInt8*>(&findBpp64),
@@ -275,7 +280,7 @@ void X5000::processKext(KernelPatcher& patcher, const size_t id, const mach_vm_a
                 {&kextRadeonX5000, reinterpret_cast<const UInt8*>(&findBpp64Pt2),
                  reinterpret_cast<const UInt8*>(&replBpp64Pt2), sizeof(UInt32), 1},
             };
-            PANIC_COND(!PenguinWizardry::MaskedLookupPatch::applyAll(patcher, patches, slide, size), "X5000",
+            PANIC_COND(!PenguinWizardry::MaskedLookupPatch::applyAll(patcher, swizzlePatches1015, slide, size), "X5000",
                        "Failed to patch swizzle mode");
         }
 
@@ -286,15 +291,16 @@ void X5000::processKext(KernelPatcher& patcher, const size_t id, const mach_vm_a
         DBGLOG("X5000", "Applied SDMA1 patches");
     }
     else {
-        const PenguinWizardry::MaskedLookupPatch patch{
+        const PenguinWizardry::MaskedLookupPatch startEnginesPatch{
             &kextRadeonX5000,       kStartHWEnginesOriginal, kStartHWEnginesMask,
             kStartHWEnginesPatched, kStartHWEnginesMask,     currentKernelVersion() >= MACOS_13 ? 2U : 1};
-        PANIC_COND(!patch.apply(patcher, orgStartHWEngines, PAGE_SIZE), "X5000", "Failed to patch startHWEngines");
+        PANIC_COND(!startEnginesPatch.apply(patcher, orgStartHWEngines, PAGE_SIZE), "X5000",
+                   "Failed to patch startHWEngines");
 
         if (NRed::singleton().getAttributes().isRenoir()) {
             UInt32 findBpp64 = Dcn1Bpp64SwModeMask, replBpp64 = Dcn2Bpp64SwModeMask;
             UInt32 findNonBpp64 = Dcn1NonBpp64SwModeMask, replNonBpp64 = Dcn2NonBpp64SwModeMask;
-            const PenguinWizardry::MaskedLookupPatch patches[] = {
+            const PenguinWizardry::MaskedLookupPatch swizzlePatches[] = {
                 {&kextRadeonX5000, reinterpret_cast<const UInt8*>(&findBpp64),
                  reinterpret_cast<const UInt8*>(&replBpp64), sizeof(UInt32),
                  currentKernelVersion() >= MACOS_13_4 ? 2U : 4},
@@ -302,7 +308,7 @@ void X5000::processKext(KernelPatcher& patcher, const size_t id, const mach_vm_a
                  reinterpret_cast<const UInt8*>(&replNonBpp64), sizeof(UInt32),
                  currentKernelVersion() >= MACOS_13_4 ? 2U : 4},
             };
-            PANIC_COND(!PenguinWizardry::MaskedLookupPatch::applyAll(patcher, patches, slide, size), "X5000",
+            PANIC_COND(!PenguinWizardry::MaskedLookupPatch::applyAll(patcher, swizzlePatches, slide, size), "X5000",
                        "Failed to patch swizzle mode");
         }
 
@@ -638,9 +644,9 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
 
     auto ret = true;
 
-    if (!isCRTEnabled
-        || (!ignoreCRTOffsetCheck && fbInfo->crtOffset >= hwInterface->getHWMemory()->getVisibleSize()))
-    {
+    const UInt64 visibleVramSize = hwInterface->getHWMemory()->getVisibleSize();
+
+    if (!isCRTEnabled || (!ignoreCRTOffsetCheck && fbInfo->crtOffset >= visibleVramSize)) {
         fbInfo->crtOffset = 0;
         fbInfo->size      = 0;
     }
@@ -710,24 +716,32 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
         displayState.status.setIsInterlaced(hwSpecificInfo.isInterlaced);
 
         ADDR2_COMPUTE_SURFACE_INFO_INPUT surfInfoInput;
-        surfInfoInput.width        = fbInfo->rect.width;
-        surfInfoInput.height       = fbInfo->rect.height;
-        surfInfoInput.bpp          = displayState.pixelInfo.bitsPerPixel;
-        surfInfoInput.resourceType = ADDR_RSRC_TEX_2D;
-        surfInfoInput.format     = hwInterface->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
-        surfInfoInput.numSamples = 1;
-        surfInfoInput.numSlices  = 1;
+        surfInfoInput.width         = fbInfo->rect.width;
+        surfInfoInput.height        = fbInfo->rect.height;
+        surfInfoInput.bpp           = displayState.pixelInfo.bitsPerPixel;
+        surfInfoInput.resourceType  = ADDR_RSRC_TEX_2D;
+        surfInfoInput.format        = hwInterface->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
+        surfInfoInput.numSamples    = 1;
+        surfInfoInput.numSlices     = 1;
         surfInfoInput.flags.display = true;
-        surfInfoInput.swizzleMode =
-            hwInterface->getHWAlignManager()->getPreferredSwizzleMode2(&surfInfoInput);
+        surfInfoInput.swizzleMode   = hwInterface->getHWAlignManager()->getPreferredSwizzleMode2(&surfInfoInput);
         self->savedSwizzleModes()[fbIndex]  = surfInfoInput.swizzleMode;
         self->swizzleModes()[fbIndex]       = surfInfoInput.swizzleMode;
         self->savedResourceTypes()[fbIndex] = surfInfoInput.resourceType;
-        if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput,
-                                                              &self->surfInfoOutputs()[fbIndex])
+        if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &self->surfInfoOutputs()[fbIndex])
             == kIOReturnSuccess)
         {
-            fbInfo->size = fbInfo->pitch * self->surfInfoOutputs()[fbIndex].height * hwSpecificInfo.bytesPerPixel;
+            const UInt64 computedSize =
+                static_cast<UInt64>(fbInfo->pitch) * self->surfInfoOutputs()[fbIndex].height
+                * hwSpecificInfo.bytesPerPixel;
+            if (!ignoreCRTOffsetCheck && visibleVramSize != 0 && computedSize > visibleVramSize) {
+                DBGLOG("X5000", "Computed surface size (0x%llX) exceeds visible VRAM (0x%llX) on fbIndex=%u",
+                       computedSize, visibleVramSize, fbIndex);
+                fbInfo->size = 0;
+            }
+            else {
+                fbInfo->size = computedSize;
+            }
         }
         else {
             fbInfo->size = 0;
@@ -743,21 +757,27 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
 
     if (self->fedsParamInfo()[fbIndex].crtIndex != 0) {
         ADDR2_COMPUTE_SURFACE_INFO_INPUT surfInfoInput;
-        surfInfoInput.width        = self->fedsParamInfo()[fbIndex].scaledW;
-        surfInfoInput.height       = self->fedsParamInfo()[fbIndex].scaledH;
-        surfInfoInput.bpp          = displayState.pixelInfo.bitsPerPixel;
-        surfInfoInput.swizzleMode  = self->savedSwizzleModes()[fbIndex];
-        surfInfoInput.resourceType = self->savedResourceTypes()[fbIndex];
-        surfInfoInput.format     = hwInterface->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
-        surfInfoInput.numSamples = 1;
-        surfInfoInput.numSlices  = 1;
+        surfInfoInput.width         = self->fedsParamInfo()[fbIndex].scaledW;
+        surfInfoInput.height        = self->fedsParamInfo()[fbIndex].scaledH;
+        surfInfoInput.bpp           = displayState.pixelInfo.bitsPerPixel;
+        surfInfoInput.swizzleMode   = self->savedSwizzleModes()[fbIndex];
+        surfInfoInput.resourceType  = self->savedResourceTypes()[fbIndex];
+        surfInfoInput.format        = hwInterface->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
+        surfInfoInput.numSamples    = 1;
+        surfInfoInput.numSlices     = 1;
         surfInfoInput.flags.display = true;
         ADDR2_COMPUTE_SURFACE_INFO_OUTPUT surfInfoOutput;
-        if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &surfInfoOutput)
-            == kIOReturnSuccess)
-        {
-            fbInfo->savedSize =
+        if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &surfInfoOutput) == kIOReturnSuccess) {
+            const UInt64 computedSavedSize =
                 static_cast<UInt64>(surfInfoOutput.height) * surfInfoOutput.pitch * hwSpecificInfo.bytesPerPixel;
+            if (!ignoreCRTOffsetCheck && visibleVramSize != 0 && computedSavedSize > visibleVramSize) {
+                DBGLOG("X5000", "Computed scaled surface size (0x%llX) exceeds visible VRAM (0x%llX) on fbIndex=%u",
+                       computedSavedSize, visibleVramSize, fbIndex);
+                fbInfo->savedSize = fbInfo->size;
+            }
+            else {
+                fbInfo->savedSize = computedSavedSize;
+            }
         }
     }
 

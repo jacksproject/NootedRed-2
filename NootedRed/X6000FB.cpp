@@ -15,7 +15,7 @@
 // This work is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// ChefKiss Open Knowledge License for details.
+// ChefKiss Open Knowledge License for more details.
 //
 // You should have received a copy of the ChefKiss Open Knowledge License
 // along with this work.  If not, see https://git.chefkiss.dev/ChefKiss/OpenKnowledge/raw/branch/master/LICENSE-v2.md.
@@ -244,7 +244,7 @@ void X6000FB::processKext(KernelPatcher& patcher, size_t id, mach_vm_address_t s
         }
     }
 
-    if (currentKernelVersion() >= MACOS_13) {
+    if (currentKernelVersion() >= MACOS_26 || currentKernelVersion() >= MACOS_13) {
         this->orgMessageAccelerator = patcher.solveSymbol<decltype(this->orgMessageAccelerator)>(
             id, "__ZNK34AMDRadeonX6000_AmdRadeonController18messageAcceleratorE25_eAMDAccelIOFBRequestTypePvS1_S1_",
             slide, size);
