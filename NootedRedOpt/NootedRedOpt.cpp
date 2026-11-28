@@ -5,7 +5,7 @@
 
 #define super IOService
 
-OSDefineMetaClassAndStructors(NootedRedOpt, IOService)
+OSDefineMetaClassAndStructors(NRedOptService, IOService)
 
 static constexpr UInt16 kRenoirGreenSardineId1 = 0x15E7;
 static constexpr UInt16 kRenoirGreenSardineId2 = 0x1638;
@@ -84,7 +84,7 @@ void nredOptProcessKext(void*, KernelPatcher&, size_t, mach_vm_address_t, size_t
     applyFramebuffer60HzHints();
 }
 
-bool NootedRedOpt::init(OSDictionary* dictionary) {
+bool NRedOptService::init(OSDictionary* dictionary) {
     if (!super::init(dictionary)) {
         return false;
     }
@@ -96,18 +96,18 @@ bool NootedRedOpt::init(OSDictionary* dictionary) {
     return true;
 }
 
-void NootedRedOpt::free() {
+void NRedOptService::free() {
     super::free();
 }
 
-IOService* NootedRedOpt::probe(IOService* provider, SInt32* score) {
+IOService* NRedOptService::probe(IOService* provider, SInt32* score) {
     if (checkKernelArgument("-NRedOptOff")) {
         return nullptr;
     }
     return super::probe(provider, score);
 }
 
-bool NootedRedOpt::start(IOService* provider) {
+bool NRedOptService::start(IOService* provider) {
     if (!super::start(provider)) {
         return false;
     }
@@ -132,6 +132,6 @@ bool NootedRedOpt::start(IOService* provider) {
     return true;
 }
 
-void NootedRedOpt::stop(IOService* provider) {
+void NRedOptService::stop(IOService* provider) {
     super::stop(provider);
 }

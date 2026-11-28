@@ -27,9 +27,9 @@
 			<key>CFBundleIdentifier</key>
 			<string>com.user.NootedRedOpt</string>
 			<key>IOClass</key>
-			<string>NootedRedOpt</string>
+			<string>NRedOptService</string>
 			<key>IOMatchCategory</key>
-			<string>NootedRedOpt</string>
+			<string>NRedOptService</string>
 			<key>IOProviderClass</key>
 			<string>IOResources</string>
 			<key>IOResourceMatch</key>

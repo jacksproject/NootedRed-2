@@ -16,8 +16,8 @@
 #include <IOKit/pci/IOPCIDevice.h>
 #include <kern/clock.h>
 
-class NootedRedOpt final : public IOService {
-    OSDeclareDefaultStructors(NootedRedOpt)
+class NRedOptService final : public IOService {
+    OSDeclareDefaultStructors(NRedOptService)
 
 public:
     bool init(OSDictionary* dictionary = nullptr) override;
