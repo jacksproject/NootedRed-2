@@ -62,6 +62,7 @@ class NRed
     UInt16           devRevision{0};       // TODO: Remove!
     UInt16           enumRevision{0};      // TODO: Remove!
     UInt64           fbOffset{0};          // TODO: Remove!
+    bool             smoothFlipEnabled{false};
 
 public:
     static NRed& singleton();
@@ -72,6 +73,9 @@ public:
     auto  getDevRevision() const { return devRevision; }        // TODO: Remove!
     auto  getEnumRevision() const { return enumRevision; }      // TODO: Remove!
     auto  getFbOffset() const { return fbOffset; }              // TODO: Remove!
+
+    bool isSmoothFlipEnabled() const { return this->smoothFlipEnabled; }
+    void setSmoothFlipEnabled(const bool enabled) { this->smoothFlipEnabled = enabled; }
 
     void init();
     void hwLateInit();        // TODO: Remove!

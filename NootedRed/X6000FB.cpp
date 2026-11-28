@@ -468,8 +468,7 @@ void* X6000FB::wrapCreateRegisterAccess(void* const initData)
 
 IOReturn X6000FB::initialiseReservedVRAM(void* const self)
 {
-#define CHECK(_expr)                                                     \
-    if (const auto ret = _expr; ret != kIOReturnSuccess) { return ret; }
+#define CHECK(_expr)                                                         if (const auto ret = _expr; ret != kIOReturnSuccess) { return ret; }
     static constexpr IOOptionBits mapOptions = kIOMapWriteCombineCache | kIOMapAnywhere;
     CHECK(singleton().mapMemorySubRange(self, AmdReservedMemorySelector::Cursor1_32bpp, 0, 0x40000, mapOptions));
     CHECK(singleton().mapMemorySubRange(self, AmdReservedMemorySelector::Cursor1_2bpp, 0x40000, 0x40000, mapOptions));
@@ -669,7 +668,10 @@ class AppleACPIPlatformExpert : IOACPIPlatformExpert
 
 size_t X6000FB::readVfctAtomBiosImage(void* const self, UInt8* const buffer, const size_t bufferSize, const bool strict)
 {
+    if (self == nullptr || buffer == nullptr || bufferSize == 0) { return 0; }
+
     const auto pciDevice = getMember<IOPCIDevice*>(self, 0x28);
+    if (pciDevice == nullptr) [[unlikely]] { return 0; }
 
     const auto expert = static_cast<AppleACPIPlatformExpert*>(pciDevice->getPlatform());
     if (expert == nullptr) [[unlikely]] { return 0; }
@@ -677,10 +679,9 @@ size_t X6000FB::readVfctAtomBiosImage(void* const self, UInt8* const buffer, con
     const auto vfctData = expert->getACPITableData("VFCT", 0);
     if (vfctData == nullptr) [[unlikely]] { return 0; }
 
-    const auto vfct = static_cast<const VFCT*>(vfctData->getBytesNoCopy());
-    if (vfct == nullptr) [[unlikely]] { return 0; }
-
-    if (sizeof(VFCT) > vfctData->getLength()) [[unlikely]] { return 0; }
+    const size_t totalLen = vfctData->getLength();
+    const auto   vfct     = static_cast<const VFCT*>(vfctData->getBytesNoCopy());
+    if (vfct == nullptr || sizeof(VFCT) > totalLen) [[unlikely]] { return 0; }
 
     const auto deviceID = pciDevice->extendedConfigRead16(kIOPCIConfigDeviceID);
     const auto vendor   = pciDevice->extendedConfigRead16(kIOPCIConfigVendorID);
@@ -688,10 +689,16 @@ size_t X6000FB::readVfctAtomBiosImage(void* const self, UInt8* const buffer, con
     const auto devNum   = pciDevice->getDeviceNumber();
     const auto devFunc  = pciDevice->getFunctionNumber();
 
-    for (auto offset = vfct->vbiosImageOffset; offset < vfctData->getLength();) {
-        auto vHdr =
+    for (size_t offset = vfct->vbiosImageOffset; offset + sizeof(GOPVideoBIOSHeader) <= totalLen;) {
+        const auto vHdr =
             static_cast<const GOPVideoBIOSHeader*>(vfctData->getBytesNoCopy(offset, sizeof(GOPVideoBIOSHeader)));
         if (vHdr == nullptr) [[unlikely]] { return 0; }
+
+        if (vHdr->imageLength == 0 || vHdr->imageLength > bufferSize
+            || offset + sizeof(GOPVideoBIOSHeader) + vHdr->imageLength > totalLen)
+        {
+            return 0;
+        }
 
         const auto vContent =
             static_cast<const UInt8*>(vfctData->getBytesNoCopy(offset + sizeof(GOPVideoBIOSHeader), vHdr->imageLength));
@@ -699,8 +706,7 @@ size_t X6000FB::readVfctAtomBiosImage(void* const self, UInt8* const buffer, con
 
         offset += sizeof(GOPVideoBIOSHeader) + vHdr->imageLength;
 
-        if (vHdr->imageLength != 0 && vHdr->imageLength <= bufferSize
-            && (!strict || (vHdr->pciBus == busNum && vHdr->pciDevice == devNum && vHdr->pciFunction == devFunc))
+        if ((!strict || (vHdr->pciBus == busNum && vHdr->pciDevice == devNum && vHdr->pciFunction == devFunc))
             && vHdr->vendorID == vendor && vHdr->deviceID == deviceID) [[likely]]
         {
             if (singleton().validateAtomBiosImage(self, const_cast<UInt8*>(vContent), vHdr->imageLength)) [[likely]] {
@@ -725,20 +731,27 @@ size_t X6000FB::readVfctAtomBiosImage(void* const self, UInt8* const buffer, con
 
 size_t X6000FB::readVramAtomBiosImage(void* const self, UInt8* const buffer, const size_t bufferSize)
 {
+    if (self == nullptr || buffer == nullptr || bufferSize == 0) { return 0; }
+
     const auto pciDevice = getMember<IOPCIDevice*>(self, 0x28);
+    if (pciDevice == nullptr) [[unlikely]] { return 0; }
 
     const auto bar0 =
         pciDevice->mapDeviceMemoryWithRegister(kIOPCIConfigBaseAddress0, kIOMapWriteCombineCache | kIOMapAnywhere);
     if (bar0 == nullptr) [[unlikely]] { return 0; }
 
-    if (bar0->getLength() == 0) [[unlikely]] {
+    if (bar0->getLength() < bufferSize) [[unlikely]] {
         bar0->release();
         return 0;
     }
 
-    const auto fb = reinterpret_cast<UInt8*>(bar0->getVirtualAddress());
+    const auto fb = reinterpret_cast<const UInt8*>(bar0->getVirtualAddress());
+    if (fb == nullptr) [[unlikely]] {
+        bar0->release();
+        return 0;
+    }
 
-    if (singleton().validateAtomBiosImage(self, fb, bufferSize)) [[likely]] {
+    if (singleton().validateAtomBiosImage(self, const_cast<UInt8*>(fb), bufferSize)) [[likely]] {
         memcpy(buffer, fb, bufferSize);
         bar0->release();
         return bufferSize;

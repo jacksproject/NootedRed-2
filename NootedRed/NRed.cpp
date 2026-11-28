@@ -51,6 +51,7 @@
 #include <libkern/OSTypes.h>
 #include <libkern/c++/OSMetaClass.h>
 #include <mach/i386/vm_types.h>
+#include <pexpert/pexpert.h>
 
 static NRed moduleInstance;
 
@@ -63,6 +64,12 @@ void NRed::init()
     SYSLOG("NRed", "| If you've paid for this, you've been scammed. Ask for a refund! |");
     SYSLOG("NRed", "| Change the world for the better.                                |");
     SYSLOG("NRed", "|-----------------------------------------------------------------|");
+
+    char smoothArg[16];
+    if (PE_parse_boot_argn("-NRedSmooth", smoothArg, sizeof(smoothArg))) {
+        this->smoothFlipEnabled = true;
+        DBGLOG("NRed", "Smooth flip pacing enabled via -NRedSmooth");
+    }
 
     Backlight::singleton().init();
 

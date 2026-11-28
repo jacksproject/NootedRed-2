@@ -520,7 +520,16 @@ namespace
 bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const UInt32 fbIndex, const bool isCRTEnabled,
                                 const bool ignoreCRTOffsetCheck, IOFramebuffer* const fb, FramebufferInfo* const fbInfo)
 {
-    if (fb == nullptr || fbIndex >= self->supportedDisplayCount()) { return false; }
+    if (self == nullptr || fb == nullptr || fbInfo == nullptr || fbIndex >= self->supportedDisplayCount()) {
+        return false;
+    }
+
+    const auto hwInterface = self->getHWInterface();
+    if (hwInterface == nullptr || hwInterface->getHWMemory() == nullptr
+        || hwInterface->getHWAlignManager() == nullptr)
+    {
+        return false;
+    }
 
     fbInfo->crtOffset   = 0;
     fbInfo->size        = 0;
@@ -630,7 +639,7 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
     auto ret = true;
 
     if (!isCRTEnabled
-        || (!ignoreCRTOffsetCheck && fbInfo->crtOffset >= self->getHWInterface()->getHWMemory()->getVisibleSize()))
+        || (!ignoreCRTOffsetCheck && fbInfo->crtOffset >= hwInterface->getHWMemory()->getVisibleSize()))
     {
         fbInfo->crtOffset = 0;
         fbInfo->size      = 0;
@@ -705,17 +714,17 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
         surfInfoInput.height       = fbInfo->rect.height;
         surfInfoInput.bpp          = displayState.pixelInfo.bitsPerPixel;
         surfInfoInput.resourceType = ADDR_RSRC_TEX_2D;
-        surfInfoInput.format     = self->getHWInterface()->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
+        surfInfoInput.format     = hwInterface->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
         surfInfoInput.numSamples = 1;
         surfInfoInput.numSlices  = 1;
         surfInfoInput.flags.display = true;
         surfInfoInput.swizzleMode =
-            self->getHWInterface()->getHWAlignManager()->getPreferredSwizzleMode2(&surfInfoInput);
+            hwInterface->getHWAlignManager()->getPreferredSwizzleMode2(&surfInfoInput);
         self->savedSwizzleModes()[fbIndex]  = surfInfoInput.swizzleMode;
         self->swizzleModes()[fbIndex]       = surfInfoInput.swizzleMode;
         self->savedResourceTypes()[fbIndex] = surfInfoInput.resourceType;
-        if (self->getHWInterface()->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput,
-                                                                         &self->surfInfoOutputs()[fbIndex])
+        if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput,
+                                                              &self->surfInfoOutputs()[fbIndex])
             == kIOReturnSuccess)
         {
             fbInfo->size = fbInfo->pitch * self->surfInfoOutputs()[fbIndex].height * hwSpecificInfo.bytesPerPixel;
@@ -739,12 +748,12 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
         surfInfoInput.bpp          = displayState.pixelInfo.bitsPerPixel;
         surfInfoInput.swizzleMode  = self->savedSwizzleModes()[fbIndex];
         surfInfoInput.resourceType = self->savedResourceTypes()[fbIndex];
-        surfInfoInput.format     = self->getHWInterface()->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
+        surfInfoInput.format     = hwInterface->getHWAlignManager()->getAddrFormat(hwSpecificInfo.pixelMode);
         surfInfoInput.numSamples = 1;
         surfInfoInput.numSlices  = 1;
         surfInfoInput.flags.display = true;
         ADDR2_COMPUTE_SURFACE_INFO_OUTPUT surfInfoOutput;
-        if (self->getHWInterface()->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &surfInfoOutput)
+        if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &surfInfoOutput)
             == kIOReturnSuccess)
         {
             fbInfo->savedSize =

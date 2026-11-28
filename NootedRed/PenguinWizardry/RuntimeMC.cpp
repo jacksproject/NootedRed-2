@@ -39,6 +39,9 @@ static RuntimeVFTBase mcVft;
 
 void PenguinWizardry::RuntimeMCManager::processPatcher(KernelPatcher& patcher)
 {
+    if (this->pendingMCsForKext == nullptr) {
+        this->pendingMCsForKext = OSDictionary::withCapacity(1);
+    }
     KernelPatcher::RouteRequest request{"__ZN11OSMetaClass11postModLoadEPv", wrapPostModLoad, this->orgPostModLoad};
     PANIC_COND(!patcher.routeMultiple(KernelPatcher::KernelID, &request, 1), "RuntimeMC",
                "Failed to route `postModLoad`");
@@ -62,6 +65,14 @@ void PenguinWizardry::RuntimeMCManager::registerPending(Pending* pending)
 void PenguinWizardry::RuntimeMCManager::registerMC(RuntimeMCBase& rtMC, const char* const kext,
                                                    const OSMetaClass* const super)
 {
+    if (this->pendingMCsForKext == nullptr) {
+        this->pendingMCsForKext = OSDictionary::withCapacity(1);
+    }
+    if (this->pendingMCsForKext == nullptr || kext == nullptr || super == nullptr) {
+        SYSLOG("RuntimeMC", "Cannot register meta class due to invalid arguments or dictionary");
+        return;
+    }
+
     rtMC.vft.init(mcVft);
     rtMC.populateVFT();
     auto* pending = new Pending;
@@ -73,10 +84,14 @@ void PenguinWizardry::RuntimeMCManager::registerMC(RuntimeMCBase& rtMC, const ch
     auto* array = OSDynamicCast(OSArray, this->pendingMCsForKext->getObject(kext));
     if (array == nullptr) {
         array = OSArray::withCapacity(1);
-        this->pendingMCsForKext->setObject(kext, array);
-        array->release();
+        if (array != nullptr) {
+            this->pendingMCsForKext->setObject(kext, array);
+            array->release();
+        }
     }
-    array->setObject(pendingWrapper);
+    if (array != nullptr) {
+        array->setObject(pendingWrapper);
+    }
     pendingWrapper->release();
 }
 
@@ -98,18 +113,23 @@ void PenguinWizardry::RuntimeMCManager::registerMC(RuntimeMCBase& rtMC, const ch
 
 OSReturn PenguinWizardry::RuntimeMCManager::wrapPostModLoad(void* loadHandle)
 {
-    const auto* kextIdentifier = getMember<const char*>(loadHandle, 0);
-    auto*       array          = OSDynamicCast(OSArray, singleton().pendingMCsForKext->getObject(kextIdentifier));
-    if (array != nullptr) {
-        auto*            iter = OSCollectionIterator::withCollection(array);
-        OSObjectWrapper* obj;
-        while ((obj = OSDynamicCast(OSObjectWrapper, iter->getNextObject()))) {
-            auto* pending = obj->get<Pending>();
-            singleton().registerPending(pending);
-            delete pending;
+    auto& inst = singleton();
+    if (loadHandle != nullptr && inst.pendingMCsForKext != nullptr) {
+        const auto* kextIdentifier = getMember<const char*>(loadHandle, 0);
+        if (kextIdentifier != nullptr) {
+            auto* array = OSDynamicCast(OSArray, inst.pendingMCsForKext->getObject(kextIdentifier));
+            if (array != nullptr) {
+                auto*            iter = OSCollectionIterator::withCollection(array);
+                OSObjectWrapper* obj;
+                while (iter != nullptr && (obj = OSDynamicCast(OSObjectWrapper, iter->getNextObject()))) {
+                    auto* pending = obj->get<Pending>();
+                    inst.registerPending(pending);
+                    delete pending;
+                }
+                OSSafeReleaseNULL(iter);
+                inst.pendingMCsForKext->removeObject(kextIdentifier);
+            }
         }
-        iter->release();
-        singleton().pendingMCsForKext->removeObject(kextIdentifier);
     }
-    return FunctionCast(wrapPostModLoad, singleton().orgPostModLoad)(loadHandle);
+    return FunctionCast(wrapPostModLoad, inst.orgPostModLoad)(loadHandle);
 }

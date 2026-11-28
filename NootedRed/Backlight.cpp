@@ -160,6 +160,8 @@ void Backlight::processKext(KernelPatcher& patcher, const size_t id, const mach_
 
 bool Backlight::OnAppleBacklightDisplayLoad(void* const, void* const, IOService* const newService, IONotifier* const)
 {
+    if (newService == nullptr) { return false; }
+
     const auto params = OSDynamicCast(OSDictionary, newService->getProperty("IODisplayParameters"));
     if (params == nullptr) { return false; }
 
@@ -169,9 +171,11 @@ bool Backlight::OnAppleBacklightDisplayLoad(void* const, void* const, IOService*
     const auto maxBrightness = OSDynamicCast(OSNumber, linearBrightness->getObject("max"));
     if (maxBrightness == nullptr) { return false; }
 
-    if (maxBrightness->unsigned32BitValue() == 0) { return false; }
+    const auto maxVal = maxBrightness->unsigned32BitValue();
+    if (maxVal == 0) { return false; }
 
-    singleton().maxBacklightLvl = maxBrightness->unsigned32BitValue();
+    singleton().maxBacklightLvl = maxVal;
+    if (singleton().curBacklightLvl > maxVal) { singleton().curBacklightLvl = maxVal; }
 
     return true;
 }
@@ -183,23 +187,25 @@ IOReturn Backlight::wrapSetAttributeForConnection(IOService* const framebuffer, 
         framebuffer, connectIndex, attribute, value);
     if (attribute != kIOAppleBacklightAttribute) { return ret; }
 
-    singleton().curBacklightLvl = static_cast<UInt32>(value);
+    auto& inst           = singleton();
+    inst.curBacklightLvl = static_cast<UInt32>(value);
 
-    if (singleton().embeddedPanelLink == nullptr) { return kIOReturnNoDevice; }
+    if (inst.embeddedPanelLink == nullptr) { return kIOReturnNoDevice; }
 
-    if (singleton().maxBacklightLvl == 0) { return kIOReturnInternalError; }
+    if (inst.maxBacklightLvl == 0) { return kIOReturnInternalError; }
 
-    const auto percentage = singleton().curBacklightLvl * 100 / singleton().maxBacklightLvl;
+    const UInt32 clampedLvl = inst.curBacklightLvl > inst.maxBacklightLvl ? inst.maxBacklightLvl : inst.curBacklightLvl;
+    const UInt32 percentage = (clampedLvl * 100U) / inst.maxBacklightLvl;
 
-    if (singleton().supportsAUX) {
-        const auto auxValue = (singleton().maxBacklightMillinits * percentage) / 100;
-        if (singleton().orgDcLinkSetBacklightLevelNits(singleton().embeddedPanelLink, true, auxValue, 50)) {
+    if (inst.supportsAUX) {
+        const UInt32 auxValue = (inst.maxBacklightMillinits * percentage) / 100U;
+        if (inst.orgDcLinkSetBacklightLevelNits(inst.embeddedPanelLink, true, auxValue, 50)) {
             return kIOReturnSuccess;
         }
     }
     else {
-        const auto pwmValue = (percentage * 0xFFFF) / 100;
-        if (singleton().orgDcLinkSetBacklightLevel(singleton().embeddedPanelLink, pwmValue, 0)) {
+        const UInt32 pwmValue = (percentage * 0xFFFFU) / 100U;
+        if (inst.orgDcLinkSetBacklightLevel(inst.embeddedPanelLink, pwmValue, 0)) {
             return kIOReturnSuccess;
         }
     }
@@ -212,7 +218,7 @@ IOReturn Backlight::wrapGetAttributeForConnection(IOService* framebuffer, IOInde
 {
     const auto ret = FunctionCast(wrapGetAttributeForConnection, singleton().orgGetAttributeForConnection)(
         framebuffer, connectIndex, attribute, value);
-    if (attribute != kIOAppleBacklightAttribute) { return ret; }
+    if (attribute != kIOAppleBacklightAttribute || value == nullptr) { return ret; }
     *value = singleton().curBacklightLvl;
     return kIOReturnSuccess;
 }
@@ -222,22 +228,20 @@ void* Backlight::wrapLinkCreate(void* data)
     const auto ret = FunctionCast(wrapLinkCreate, singleton().orgLinkCreate)(data);
     if (ret == nullptr) { return ret; }
 
+    auto&      inst       = singleton();
     const auto signalType = getMember<UInt32>(ret, 0x38);
     switch (signalType) {
         case SIGNAL_TYPE_LVDS: {
-            if (singleton().embeddedPanelLink == nullptr) { singleton().embeddedPanelLink = ret; }
+            if (inst.embeddedPanelLink == nullptr) { inst.embeddedPanelLink = ret; }
             else {
                 SYSLOG("Backlight", "Found multiple embedded panel links. This may be a bug. Please report this.");
             }
         } break;
         case SIGNAL_TYPE_EDP: {
-            if (singleton().embeddedPanelLink == nullptr) {
-                singleton().embeddedPanelLink = ret;
-                const auto& linkCaps          = singleton().dcLinkCapsField(ret);
-                // TODO: PWM should be used for SDR mode on LCD HDR panels,
-                // but AUX for HDR mode. Linux doesn't support HDR properly,
-                // but macOS does, so here's another thing to fix.
-                singleton().supportsAUX = linkCaps.oled != 0;
+            if (inst.embeddedPanelLink == nullptr) {
+                inst.embeddedPanelLink = ret;
+                const auto& linkCaps   = inst.dcLinkCapsField(ret);
+                inst.supportsAUX       = linkCaps.oled != 0;
             }
             else {
                 SYSLOG("Backlight", "Found multiple embedded panel links. This may be a bug. Please report this.");
@@ -284,7 +288,7 @@ size_t Backlight::returnZero() { return 0; }
 bool Backlight::wrapApplePanelSetDisplay(IOService* self, IODisplay* display)
 {
     static bool once = false;
-    if (!once) {
+    if (!once && self != nullptr) {
         once        = true;
         auto panels = OSDynamicCast(OSDictionary, self->getProperty("ApplePanels"));
         if (panels) {
@@ -296,7 +300,7 @@ bool Backlight::wrapApplePanelSetDisplay(IOService* self, IODisplay* display)
                     auto pd = OSData::withBytes(entry.deviceData, sizeof(entry.deviceData));
                     if (pd) {
                         panels->setObject(entry.deviceName, pd);
-                        // No release required by current AppleBacklight implementation.
+                        pd->release();
                     }
                     else {
                         SYSLOG("Backlight", "setDisplay: Cannot allocate data for %s", entry.deviceName);

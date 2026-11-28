@@ -34,6 +34,7 @@
 #include <IOKit/IOReturn.h>
 #include <IOKit/graphics/IOFramebuffer.h>
 #include <IOKit/graphics/IOGraphicsTypes.h>
+#include <NRed.hpp>
 #include <PenguinWizardry/KernelVersion.hpp>
 #include <PenguinWizardry/RuntimeMC.hpp>
 #include <PenguinWizardry/RuntimeVFT.hpp>
@@ -72,14 +73,22 @@ static void   SET_HUBPREQ_FLIP_CONTROL_FLIP_TYPE(UInt32& target, bool v)
     target |= static_cast<UInt32>(v) << 1;
 }
 
+static bool isValidDisplayIndex(AMDRadeonX5000_AMDGFX9DCNDisplay* const self, const UInt32 fbIndex)
+{
+    return self != nullptr && fbIndex < self->supportedDisplayCount() && fbIndex < MAX_SUPPORTED_DISPLAYS_RV;
+}
+
 void AMDRadeonX5000_AMDGFX9DCNDisplay::initDCNRegOffs()
 { vft().getExpanded<void(AMDRadeonX5000_AMDGFX9DCNDisplay*)>(this, 0)(this); }
 
 void AMDRadeonX5000_AMDGFX9DCNDisplay::initialiseRegisters(AMDRadeonX5000_AMDHWDisplay* const _self)
 {
-    const auto self      = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
-    auto&      expansion = self->getExpansion();
-    for (size_t i = 0; i < self->supportedDisplayCount(); i++) {
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (self == nullptr) { return; }
+    auto&        expansion = self->getExpansion();
+    const UInt32 count     = self->supportedDisplayCount() < MAX_SUPPORTED_DISPLAYS_RV ? self->supportedDisplayCount() :
+                                                                                         MAX_SUPPORTED_DISPLAYS_RV;
+    for (size_t i = 0; i < count; i++) {
         auto&       savedState = expansion.savedState[i];
         const auto& regOffs    = expansion.regOffs[i];
         assert(regOffs.isValid);
@@ -97,6 +106,8 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::getDisplayInfo(AMDRadeonX5000_AMDHWDispla
                                                       IOFramebuffer* const fb, FramebufferInfo* const fbInfo)
 {
     const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return false; }
+
     assert(superGetDisplayInfo != nullptr);
     if (!superGetDisplayInfo(self, fbIndex, isCRTEnabled, ignoreCRTOffsetCheck, fb, fbInfo)) { return false; }
 
@@ -175,7 +186,9 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::getDisplayInfo(AMDRadeonX5000_AMDHWDispla
 UInt64 AMDRadeonX5000_AMDGFX9DCNDisplay::getCurrentDisplayOffset(AMDRadeonX5000_AMDHWDisplay* const _self,
                                                                  const UInt32                       fbIndex)
 {
-    const auto  self      = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return 0; }
+
     auto&       expansion = self->getExpansion();
     const auto& regOffs   = expansion.regOffs[fbIndex];
     assert(regOffs.isValid);
@@ -187,17 +200,31 @@ UInt64 AMDRadeonX5000_AMDGFX9DCNDisplay::getCurrentDisplayOffset(AMDRadeonX5000_
 void AMDRadeonX5000_AMDGFX9DCNDisplay::setCurrentDisplayOffset(AMDRadeonX5000_AMDHWDisplay* const _self,
                                                                const UInt32 fbIndex, const UInt64 value)
 {
-    const auto  self      = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return; }
+
     auto&       expansion = self->getExpansion();
     const auto& regOffs   = expansion.regOffs[fbIndex];
     assert(regOffs.isValid);
     assert(expansion.regShiftsMasks.isValid);
-    self->setFlipControlRegister(self, fbIndex, AMDSwapInterval::Immediate);
+
+    const AMDSwapInterval targetInterval =
+        NRed::singleton().isSmoothFlipEnabled() ? AMDSwapInterval::VSync : AMDSwapInterval::Immediate;
+    self->setFlipControlRegister(self, fbIndex, targetInterval);
     self->getHWRegisters()->write(regOffs.hubpreqPrimarySurfaceAddressHigh,
                                   (value >> 32) & expansion.regShiftsMasks.primarySurfaceHi);
     self->getHWRegisters()->write(regOffs.hubpreqPrimarySurfaceAddress, value & 0xFFFFFFFF);
     expansion.lastSubmitFlipOffset = value;
-    while (self->isFlipPending(self, fbIndex)) { IODelay(100); }
+
+    constexpr UInt32 kMaxFlipPollIterations = 25000;
+    UInt32           pollCount              = 0;
+    while (pollCount < kMaxFlipPollIterations && self->isFlipPending(self, fbIndex)) {
+        IODelay(100);
+        ++pollCount;
+    }
+    if (pollCount >= kMaxFlipPollIterations) {
+        DBGLOG("GFX9DCNDisplay", "Timed out waiting for flip completion on fbIndex=%u", fbIndex);
+    }
 }
 
 UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeWaitForVLine(AMDRadeonX5000_AMDHWDisplay*, UInt32* const, const UInt32,
@@ -207,7 +234,9 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeWaitForVLine(AMDRadeonX5000_AMDHWD
 void AMDRadeonX5000_AMDGFX9DCNDisplay::setFlipControlRegister(AMDRadeonX5000_AMDHWDisplay* const _self,
                                                               const UInt32 fbIndex, const AMDSwapInterval swapInterval)
 {
-    const auto  self      = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return; }
+
     auto&       expansion = self->getExpansion();
     const auto& regOffs   = expansion.regOffs[fbIndex];
     assert(regOffs.isValid);
@@ -284,6 +313,7 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipParameters(
     AMDPipeFlip* const savedFlip)
 {
     const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return false; }
     assert(offsetRight == 0);
 
     auto& expansion  = self->getExpansion();
@@ -390,7 +420,9 @@ void AMDRadeonX5000_AMDGFX9DCNDisplay::getDisplayModeViewportSpecificInfo(AMDRad
                                                                           UInt32* const viewportYStart,
                                                                           UInt32* const viewportHeight)
 {
-    const auto  self           = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return; }
+
     auto&       expansion      = self->getExpansion();
     const auto& regOffs        = expansion.regOffs[fbIndex];
     const auto& regShiftsMasks = expansion.regShiftsMasks;
@@ -415,6 +447,7 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipControlRegisters(AMDRadeonX500
                                                                    [[maybe_unused]] const UInt64 offsetRight)
 {
     const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex) || buffer == nullptr) { return 0; }
     assert(offsetRight == 0);
 
     UInt32 displays[MAX_SUPPORTED_DISPLAYS];
@@ -427,8 +460,9 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipControlRegisters(AMDRadeonX500
     const auto& regShiftsMasks = expansion.regShiftsMasks;
     assert(regShiftsMasks.isValid);
     for (UInt32 i = 0; i < displayCount; ++i) {
-        const auto  displayIndex = displays[i];
-        const auto& regOffs      = expansion.regOffs[displayIndex];
+        const auto displayIndex = displays[i];
+        if (displayIndex >= MAX_SUPPORTED_DISPLAYS_RV) { continue; }
+        const auto& regOffs = expansion.regOffs[displayIndex];
         assert(regOffs.isValid);
         const auto& savedState  = expansion.savedState[displayIndex];
         dwordCount             += write1RegWritePacket(&buffer[dwordCount], regOffs.hubpreqFlipControl, flipControl);
@@ -449,7 +483,9 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipControlRegisters(AMDRadeonX500
 bool AMDRadeonX5000_AMDGFX9DCNDisplay::isDisplayControlEnabled(AMDRadeonX5000_AMDHWDisplay* const _self,
                                                                const UInt32                       fbIndex)
 {
-    const auto  self      = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return false; }
+
     const auto& expansion = self->getExpansion();
     const auto& regOffs   = expansion.regOffs[fbIndex];
     assert(regOffs.isValid);
@@ -460,7 +496,9 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::isDisplayControlEnabled(AMDRadeonX5000_AM
 bool AMDRadeonX5000_AMDGFX9DCNDisplay::isDisplayInterlaceEnabled(AMDRadeonX5000_AMDHWDisplay* const _self,
                                                                  const UInt32                       fbIndex)
 {
-    const auto  self           = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return false; }
+
     const auto& expansion      = self->getExpansion();
     const auto& regOffs        = expansion.regOffs[fbIndex];
     const auto& regShiftsMasks = expansion.regShiftsMasks;
@@ -471,7 +509,9 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::isDisplayInterlaceEnabled(AMDRadeonX5000_
 
 bool AMDRadeonX5000_AMDGFX9DCNDisplay::isFlipPending(AMDRadeonX5000_AMDHWDisplay* const _self, const UInt32 fbIndex)
 {
-    const auto  self      = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
+    if (!isValidDisplayIndex(self, fbIndex)) { return false; }
+
     const auto& expansion = self->getExpansion();
     const auto& regOffs   = expansion.regOffs[fbIndex];
     assert(regOffs.isValid);
