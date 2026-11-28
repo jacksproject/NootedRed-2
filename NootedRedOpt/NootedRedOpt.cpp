@@ -1,0 +1,141 @@
+// NootedRedOpt.cpp
+// Companion optimization kext that waits for NootedRed / IGPU and applies safe Tahoe tuning.
+
+#include "NootedRedOpt.hpp"
+#include <Headers/kern_iokit.hpp>
+#include <Headers/kern_util.hpp>
+#include <IOKit/IOLib.h>
+#include <IOKit/IOReturn.h>
+#include <IOKit/graphics/IOFramebuffer.h>
+#include <IOKit/graphics/IOGraphicsTypes.h>
+#include <kern/clock.h>
+
+OSDefineMetaClassAndStructors(NootedRedOpt, IOService)
+
+static constexpr UInt16 kRenoirGreenSardineId1 = 0x15E7;
+static constexpr UInt16 kRenoirGreenSardineId2 = 0x1638;
+static constexpr UInt32 kAmdVendorId           = 0x1002;
+
+static bool optSmooth60Hz       = false;
+static bool optVerboseLogs      = false;
+static bool optAppliedTuning    = false;
+
+static void applyFramebuffer60HzHints() {
+    if (optAppliedTuning) {
+        return;
+    }
+
+    OSDictionary* matching = IOService::serviceMatching("IOFramebuffer");
+    if (matching == nullptr) {
+        SYSLOG("NRedOpt", "Failed to create IOFramebuffer matching dictionary");
+        return;
+    }
+
+    OSIterator* iter = IOService::getMatchingServices(matching);
+    matching->release();
+    if (iter == nullptr) {
+        if (optVerboseLogs) {
+            DBGLOG("NRedOpt", "No IOFramebuffer services available yet");
+        }
+        return;
+    }
+
+    IOService* service = nullptr;
+    while ((service = OSDynamicCast(IOService, iter->getNextObject())) != nullptr) {
+        IOFramebuffer* fb = OSDynamicCast(IOFramebuffer, service);
+        if (fb == nullptr) {
+            continue;
+        }
+
+        IOService* parent = fb->getParentEntry(gIOServicePlane);
+        bool isAmdIgpu = false;
+        while (parent != nullptr) {
+            IOPCIDevice* pci = OSDynamicCast(IOPCIDevice, parent);
+            if (pci != nullptr) {
+                UInt32 vendor = WIOKit::readPCIConfigValue(pci, WIOKit::kIOPCIConfigVendorID);
+                UInt32 device = WIOKit::readPCIConfigValue(pci, WIOKit::kIOPCIConfigDeviceID);
+                if (vendor == kAmdVendorId && (device == kRenoirGreenSardineId1 || device == kRenoirGreenSardineId2)) {
+                    isAmdIgpu = true;
+                    break;
+                }
+            }
+            parent = parent->getParentEntry(gIOServicePlane);
+        }
+
+        if (!isAmdIgpu) {
+            continue;
+        }
+
+        fb->setProperty("NRedOpt,60HzSmooth", optSmooth60Hz ? kOSBooleanTrue : kOSBooleanFalse);
+        fb->setProperty("NRedOpt,VRAMBudgetMB", 512ULL, 64);
+
+        if (optSmooth60Hz) {
+            uintptr_t currentPeriod = 0;
+            if (fb->getAttributeForConnection(0, kConnectionRefreshRate, &currentPeriod) == kIOReturnSuccess) {
+                if (optVerboseLogs) {
+                    DBGLOG("NRedOpt", "Framebuffer %p connection 0 refresh attr: 0x%lx", fb, currentPeriod);
+                }
+            }
+        }
+
+        optAppliedTuning = true;
+    }
+
+    iter->release();
+}
+
+void nredOptProcessKext(void*, KernelPatcher&, size_t, mach_vm_address_t, size_t) {
+    applyFramebuffer60HzHints();
+}
+
+bool NootedRedOpt::init(OSDictionary* dictionary) {
+    if (!super::init(dictionary)) {
+        return false;
+    }
+
+    optSmooth60Hz  = checkKernelArgument("-NRedOptSmooth");
+    optVerboseLogs = checkKernelArgument("-NRedOptVerbose");
+
+    SYSLOG("NRedOpt", "Loaded NootedRedOpt (smooth60Hz=%d, verbose=%d)", optSmooth60Hz ? 1 : 0, optVerboseLogs ? 1 : 0);
+    return true;
+}
+
+void NootedRedOpt::free() {
+    super::free();
+}
+
+IOService* NootedRedOpt::probe(IOService* provider, SInt32* score) {
+    if (checkKernelArgument("-NRedOptOff")) {
+        return nullptr;
+    }
+    return super::probe(provider, score);
+}
+
+bool NootedRedOpt::start(IOService* provider) {
+    if (!super::start(provider)) {
+        return false;
+    }
+
+    applyFramebuffer60HzHints();
+
+    OSDictionary* fbMatch = IOService::serviceMatching("IOFramebuffer");
+    if (fbMatch != nullptr) {
+        IOService::addMatchingNotification(
+            gIOMatchedNotification,
+            fbMatch,
+            [](void*, void*, IOService*, IONotifier*) -> bool {
+                applyFramebuffer60HzHints();
+                return true;
+            },
+            nullptr
+        );
+        fbMatch->release();
+    }
+
+    registerService();
+    return true;
+}
+
+void NootedRedOpt::stop(IOService* provider) {
+    super::stop(provider);
+}

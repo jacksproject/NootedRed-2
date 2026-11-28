@@ -1,33 +1,20 @@
-# NootedRed ![Workflow Status](https://git.chefkiss.dev/AppleHax/NootedRed/actions/workflows/main.yml/badge.svg?style=flat-square) [![Release Badge](https://img.shields.io/gitea/v/release/AppleHax/NootedRed?gitea_url=https%3A%2F%2Fgit.chefkiss.dev&include_prereleases&sort=semver&style=flat-square&color=red)](https://git.chefkiss.dev/AppleHax/NootedRed/releases) ![Written by humans, not AI](https://img.shields.io/badge/written_by_humans-not_ai-blue?style=flat-square)
+# NootedRedOpt
 
-> [!CAUTION]
-> Support ChefKiss: https://chefkiss.dev/donate/
+Companion optimization kext for **NootedRed** on **macOS Tahoe (`Darwin 25`)** targeting an AMD Ryzen 7 7730U (`0x15E7` / `0x1638`) with 512MB UMA VRAM.
 
-The macOS kernel extension for GPU bug fixes, QoL improvements, and extended hardware support.
+## How to Build
+1. Place `Lilu` and `MacKernelSDK` next to `NootedRedOpt` (or let GitHub Actions clone them automatically).
+2. Run:
+   ```bash
+   xmake f -p macosx -a x86_64 -m release -y
+   xmake -y
+   ```
+3. In OpenCore `config.plist` (`Kernel -> Add`), place:
+   - `Lilu.kext`
+   - `NootedRed.kext`
+   - `NootedRedOpt.kext` (**after** `Lilu.kext` and `NootedRed.kext`)
 
-```
-Copyright (C) 2022-2026  ChefKiss
-
-Licensed under the ChefKiss Open Knowledge License version 2.
-
-This work is licensed to you under the terms of the ChefKiss Open Knowledge
-License, either version 2 of the License, or (at your option) any later
-version published by ChefKiss.
-
-This work may not be used to train or develop artificial intelligence,
-and may not be used with artificial intelligence in any other way. See
-the ChefKiss Open Knowledge License for details.
-
-This work is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-ChefKiss Open Knowledge License for more details.
-
-You should have received a copy of the ChefKiss Open Knowledge License
-along with this work.  If not, see https://git.chefkiss.dev/ChefKiss/OpenKnowledge/raw/branch/master/LICENSE-v2.md.
-```
-
-> [!WARNING]
-> This project is under active research and development; There will be crashes here and there, as the project is glue between the existing buggy AMD drivers.
->
-> See repository issues and [our site](https://chefkiss.dev/applehax/nootedred) for more information.
+## Optional Boot-Args
+- `-NRedOptSmooth` — Enables 60 Hz framebuffer pacing hints after `NootedRed` attaches.
+- `-NRedOptVerbose` — Enables debug logging (`NRedOpt`).
+- `-NRedOptOff` — Disables `NootedRedOpt` cleanly.
