@@ -67,7 +67,7 @@ static void applyFramebuffer60HzHints() {
         }
 
         fb->setProperty("NRedOpt,60HzSmooth", optSmooth60Hz ? kOSBooleanTrue : kOSBooleanFalse);
-        fb->setProperty("NRedOpt,VRAMBudgetMB", 512ULL, 64);
+        fb->setProperty("NootedRedOpt,VRAMBudgetMB", 512ULL, 64);
 
         if (optSmooth60Hz) {
             uintptr_t currentPeriod = 0;
