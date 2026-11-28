@@ -10,15 +10,18 @@
 #include <IOKit/graphics/IOGraphicsTypes.h>
 #include <kern/clock.h>
 
+#define super IOService
+
 OSDefineMetaClassAndStructors(NootedRedOpt, IOService)
 
 static constexpr UInt16 kRenoirGreenSardineId1 = 0x15E7;
 static constexpr UInt16 kRenoirGreenSardineId2 = 0x1638;
 static constexpr UInt32 kAmdVendorId           = 0x1002;
+static constexpr IOSelect kOptRefreshAttr      = 'refr';
 
-static bool optSmooth60Hz       = false;
-static bool optVerboseLogs      = false;
-static bool optAppliedTuning    = false;
+static bool optSmooth60Hz    = false;
+static bool optVerboseLogs   = false;
+static bool optAppliedTuning = false;
 
 static void applyFramebuffer60HzHints() {
     if (optAppliedTuning) {
@@ -47,10 +50,10 @@ static void applyFramebuffer60HzHints() {
             continue;
         }
 
-        IOService* parent = fb->getParentEntry(gIOServicePlane);
+        IORegistryEntry* entry = fb->getParentEntry(gIOServicePlane);
         bool isAmdIgpu = false;
-        while (parent != nullptr) {
-            IOPCIDevice* pci = OSDynamicCast(IOPCIDevice, parent);
+        while (entry != nullptr) {
+            IOPCIDevice* pci = OSDynamicCast(IOPCIDevice, entry);
             if (pci != nullptr) {
                 UInt32 vendor = WIOKit::readPCIConfigValue(pci, WIOKit::kIOPCIConfigVendorID);
                 UInt32 device = WIOKit::readPCIConfigValue(pci, WIOKit::kIOPCIConfigDeviceID);
@@ -59,7 +62,7 @@ static void applyFramebuffer60HzHints() {
                     break;
                 }
             }
-            parent = parent->getParentEntry(gIOServicePlane);
+            entry = entry->getParentEntry(gIOServicePlane);
         }
 
         if (!isAmdIgpu) {
@@ -67,13 +70,13 @@ static void applyFramebuffer60HzHints() {
         }
 
         fb->setProperty("NRedOpt,60HzSmooth", optSmooth60Hz ? kOSBooleanTrue : kOSBooleanFalse);
-        fb->setProperty("NootedRedOpt,VRAMBudgetMB", 512ULL, 64);
+        fb->setProperty("NRedOpt,VRAMBudgetMB", 512ULL, 64);
 
         if (optSmooth60Hz) {
-            uintptr_t currentPeriod = 0;
-            if (fb->getAttributeForConnection(0, kConnectionRefreshRate, &currentPeriod) == kIOReturnSuccess) {
+            uintptr_t currentAttr = 0;
+            if (fb->getAttributeForConnection(0, kOptRefreshAttr, &currentAttr) == kIOReturnSuccess) {
                 if (optVerboseLogs) {
-                    DBGLOG("NRedOpt", "Framebuffer %p connection 0 refresh attr: 0x%lx", fb, currentPeriod);
+                    DBGLOG("NRedOpt", "Framebuffer %p connection 0 attr 'refr': 0x%lx", fb, currentAttr);
                 }
             }
         }
