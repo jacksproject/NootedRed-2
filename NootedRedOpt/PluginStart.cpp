@@ -27,13 +27,12 @@ static void onPatcherReady(void* user, KernelPatcher& patcher) {
     lilu.onKextLoad(&kextNootedRed, 1, onKextLoaded, user);
 }
 
-static bool pluginStart() {
+static void pluginStart() {
     if (checkKernelArgument("-NRedOptOff")) {
-        return false;
+        return;
     }
 
     lilu.onPatcherLoadForce(onPatcherReady, nullptr);
-    return true;
 }
 
 PluginConfiguration ADDPR(config) {
@@ -47,6 +46,6 @@ PluginConfiguration ADDPR(config) {
     nullptr,
     0,
     KernelVersion::MountainLion,
-    KernelVersion::Max,
+    KernelVersion::Tahoe,
     pluginStart
 };
