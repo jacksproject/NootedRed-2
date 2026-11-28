@@ -75,7 +75,8 @@ static void   SET_HUBPREQ_FLIP_CONTROL_FLIP_TYPE(UInt32& target, bool v)
 
 static bool isValidDisplayIndex(AMDRadeonX5000_AMDGFX9DCNDisplay* const self, const UInt32 fbIndex)
 {
-    return self != nullptr && fbIndex < self->supportedDisplayCount() && fbIndex < MAX_SUPPORTED_DISPLAYS_RV;
+    return self != nullptr && fbIndex < self->supportedDisplayCount()
+           && fbIndex < AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS;
 }
 
 void AMDRadeonX5000_AMDGFX9DCNDisplay::initDCNRegOffs()
@@ -86,8 +87,10 @@ void AMDRadeonX5000_AMDGFX9DCNDisplay::initialiseRegisters(AMDRadeonX5000_AMDHWD
     const auto self = static_cast<AMDRadeonX5000_AMDGFX9DCNDisplay*>(_self);
     if (self == nullptr) { return; }
     auto&        expansion = self->getExpansion();
-    const UInt32 count     = self->supportedDisplayCount() < MAX_SUPPORTED_DISPLAYS_RV ? self->supportedDisplayCount() :
-                                                                                         MAX_SUPPORTED_DISPLAYS_RV;
+    const UInt32 count =
+        self->supportedDisplayCount() < AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS ?
+            self->supportedDisplayCount() :
+            AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS;
     for (size_t i = 0; i < count; i++) {
         auto&       savedState = expansion.savedState[i];
         const auto& regOffs    = expansion.regOffs[i];
@@ -458,7 +461,7 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipControlRegisters(AMDRadeonX500
     UInt32 displays[MAX_SUPPORTED_DISPLAYS];
     displays[0]             = fbIndex;
     const auto displayCount = self->getMirroredDisplays(fbIndex, &displays[1]) + 1;
-    assert(displayCount <= MAX_SUPPORTED_DISPLAYS_RV);
+    assert(displayCount <= AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS);
     const auto& expansion      = self->getExpansion();
     const auto  flipControl    = HUBPREQ_FLIP_CONTROL_FLIP_TYPE(swapInterval == AMDSwapInterval::Immediate);
     UInt32      dwordCount     = 0;
@@ -466,7 +469,7 @@ UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipControlRegisters(AMDRadeonX500
     assert(regShiftsMasks.isValid);
     for (UInt32 i = 0; i < displayCount; ++i) {
         const auto displayIndex = displays[i];
-        if (displayIndex >= MAX_SUPPORTED_DISPLAYS_RV) { continue; }
+        if (displayIndex >= AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS) { continue; }
         const auto& regOffs = expansion.regOffs[displayIndex];
         assert(regOffs.isValid);
         const auto& savedState  = expansion.savedState[displayIndex];
@@ -533,7 +536,7 @@ AMDFlipOption AMDRadeonX5000_AMDGFX9DCNDisplay::getFlipOption(AMDRadeonX5000_AMD
 { return AMDFlipOption::DCN2; }
 
 UInt32 AMDRadeonX5000_AMDGFX9DCNDisplay::getNumberOfSupportedDisplays(AMDRadeonX5000_AMDHWDisplay*)
-{ return MAX_SUPPORTED_DISPLAYS_RV; }
+{ return AMDRadeonX5000_AMDGFX9DCNDisplay::MAX_SUPPORTED_DISPLAYS; }
 
 void AMDRadeonX5000_AMDGFX9DCNDisplay::populateVFT(VFT& vft)
 {
