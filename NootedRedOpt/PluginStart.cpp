@@ -46,5 +46,7 @@ PluginConfiguration ADDPR(config) {
     0,
     nullptr,
     0,
+    KernelVersion::MountainLion,
+    KernelVersion::Max,
     pluginStart
 };
