@@ -7,7 +7,12 @@ target("NootedRedOpt")
     set_arch("x86_64")
     set_toolchains("xcode")
     add_defines("MODULE_VERSION=1.0.0", "PRODUCT_NAME=NootedRedOpt")
-    add_includedirs("NootedRedOpt", "Lilu/Lilu/Headers", "MacKernelSDK/Headers")
+    add_includedirs(
+        "NootedRedOpt",
+        "Lilu/Lilu",
+        "Lilu/Lilu/Headers",
+        "MacKernelSDK/Headers"
+    )
     add_files(
         "NootedRedOpt/NootedRedOpt.cpp",
         "NootedRedOpt/PluginStart.cpp",
