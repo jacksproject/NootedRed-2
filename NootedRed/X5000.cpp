@@ -644,9 +644,9 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
 
     auto ret = true;
 
-    const UInt64 visibleVramSize = hwInterface->getHWMemory()->getVisibleSize();
-
-    if (!isCRTEnabled || (!ignoreCRTOffsetCheck && fbInfo->crtOffset >= visibleVramSize)) {
+    if (!isCRTEnabled
+        || (!ignoreCRTOffsetCheck && fbInfo->crtOffset >= hwInterface->getHWMemory()->getVisibleSize()))
+    {
         fbInfo->crtOffset = 0;
         fbInfo->size      = 0;
     }
@@ -731,17 +731,8 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
         if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &self->surfInfoOutputs()[fbIndex])
             == kIOReturnSuccess)
         {
-            const UInt64 computedSize =
-                static_cast<UInt64>(fbInfo->pitch) * self->surfInfoOutputs()[fbIndex].height
-                * hwSpecificInfo.bytesPerPixel;
-            if (!ignoreCRTOffsetCheck && visibleVramSize != 0 && computedSize > visibleVramSize) {
-                DBGLOG("X5000", "Computed surface size (0x%llX) exceeds visible VRAM (0x%llX) on fbIndex=%u",
-                       computedSize, visibleVramSize, fbIndex);
-                fbInfo->size = 0;
-            }
-            else {
-                fbInfo->size = computedSize;
-            }
+            fbInfo->size =
+                static_cast<UInt64>(fbInfo->pitch) * self->surfInfoOutputs()[fbIndex].height * hwSpecificInfo.bytesPerPixel;
         }
         else {
             fbInfo->size = 0;
@@ -768,16 +759,8 @@ bool X5000::fixedGetDisplayInfo(AMDRadeonX5000_AMDHWDisplay* const self, const U
         surfInfoInput.flags.display = true;
         ADDR2_COMPUTE_SURFACE_INFO_OUTPUT surfInfoOutput;
         if (hwInterface->getHWAlignManager()->getSurfaceInfo2(&surfInfoInput, &surfInfoOutput) == kIOReturnSuccess) {
-            const UInt64 computedSavedSize =
+            fbInfo->savedSize =
                 static_cast<UInt64>(surfInfoOutput.height) * surfInfoOutput.pitch * hwSpecificInfo.bytesPerPixel;
-            if (!ignoreCRTOffsetCheck && visibleVramSize != 0 && computedSavedSize > visibleVramSize) {
-                DBGLOG("X5000", "Computed scaled surface size (0x%llX) exceeds visible VRAM (0x%llX) on fbIndex=%u",
-                       computedSavedSize, visibleVramSize, fbIndex);
-                fbInfo->savedSize = fbInfo->size;
-            }
-            else {
-                fbInfo->savedSize = computedSavedSize;
-            }
         }
     }
 
