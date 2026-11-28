@@ -21,23 +21,31 @@ local function find_lilu_root()
     return nil
 end
 
-local function find_sdk_headers(lroot)
+local function find_sdk_root(lroot)
     local candidates = {
-        "MacKernelSDK/Headers",
         "MacKernelSDK",
-        "Lilu/MacKernelSDK/Headers",
         "Lilu/MacKernelSDK",
-        "../MacKernelSDK/Headers",
-        "../Lilu/MacKernelSDK/Headers",
-        "build/MacKernelSDK/Headers",
+        "../MacKernelSDK",
+        "../Lilu/MacKernelSDK",
+        "build/MacKernelSDK",
     }
     if lroot ~= nil then
-        table.insert(candidates, path.join(lroot, "MacKernelSDK", "Headers"))
-        table.insert(candidates, path.join(path.directory(lroot), "MacKernelSDK", "Headers"))
+        table.insert(candidates, path.join(lroot, "MacKernelSDK"))
+        table.insert(candidates, path.join(path.directory(lroot), "MacKernelSDK"))
     end
     for _, dir in ipairs(candidates) do
-        if os.isdir(dir) and (os.isdir(path.join(dir, "IOKit")) or os.isdir(path.join(dir, "kern")) or os.isfile(path.join(dir, "kern", "assert.h"))) then
+        if os.isdir(path.join(dir, "Headers")) then
             return dir
+        end
+    end
+    return nil
+end
+
+local function find_sdk_headers(sdk_root)
+    if sdk_root ~= nil then
+        local inc = path.join(sdk_root, "Headers")
+        if os.isdir(inc) then
+            return inc
         end
     end
     for _, match in ipairs(os.files("**/IOKit/IOService.h")) do
@@ -57,7 +65,8 @@ target("NootedRedOpt")
     add_defines("MODULE_VERSION=1.0.0", "PRODUCT_NAME=NootedRedOpt")
     on_load(function (target)
         local lroot = find_lilu_root()
-        local sdk_inc = find_sdk_headers(lroot)
+        local sdk_root = find_sdk_root(lroot)
+        local sdk_inc = find_sdk_headers(sdk_root)
 
         target:add("includedirs", "NootedRedOpt")
 
@@ -75,6 +84,19 @@ target("NootedRedOpt")
             target:add("includedirs", sdk_inc)
         else
             raise("Could not locate MacKernelSDK/Headers. Ensure MacKernelSDK is cloned or present in the workspace.")
+        end
+
+        if sdk_root ~= nil then
+            for _, libdir in ipairs({
+                path.join(sdk_root, "Library"),
+                path.join(sdk_root, "Libraries"),
+                path.join(sdk_root, "libs"),
+                path.join(sdk_root, "lib"),
+            }) do
+                if os.isdir(libdir) then
+                    target:add("linkdirs", libdir)
+                end
+            end
         end
     end)
     add_files(
@@ -101,9 +123,6 @@ target("NootedRedOpt")
     add_ldflags(
         "-mkernel",
         "-nostdlib",
-        "-lkmod",
-        "-lkmodc++",
-        "-lcc_kext",
         "-Wl,-kext",
         "-Wl,-fatal_warnings",
         {force = true}
