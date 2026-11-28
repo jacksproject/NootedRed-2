@@ -91,7 +91,7 @@ void AMDRadeonX5000_AMDGFX9DCNDisplay::initialiseRegisters(AMDRadeonX5000_AMDHWD
     for (size_t i = 0; i < count; i++) {
         auto&       savedState = expansion.savedState[i];
         const auto& regOffs    = expansion.regOffs[i];
-        assert(regOffs.isValid);
+        if (!regOffs.isValid) { continue; }
         savedState.hubpreqflipControl = self->getHWRegisters()->read(regOffs.hubpreqFlipControl);
     }
 }
@@ -375,7 +375,12 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipParameters(
         }
     }
 
-    switch (swapInterval) {
+    const AMDSwapInterval effectiveSwapInterval =
+        (NRed::singleton().isSmoothFlipEnabled() && swapInterval == AMDSwapInterval::Immediate) ?
+            AMDSwapInterval::VSync :
+            swapInterval;
+
+    switch (effectiveSwapInterval) {
         case AMDSwapInterval::Immediate: {
             newFlipParam.dcn.flipType = AMDHWSurfaceFlipType::Immediate;
         } break;
@@ -399,7 +404,7 @@ bool AMDRadeonX5000_AMDGFX9DCNDisplay::writeFlipParameters(
     newFlipParam.dcn.surfacePitch = pitch;
     newFlipParam.dcn.surfaceAddr  = offsetLeft;
 
-    if (savedFlip != nullptr && swapInterval != AMDSwapInterval::VSync) {
+    if (savedFlip != nullptr && effectiveSwapInterval != AMDSwapInterval::VSync) {
         if (savedFlip->flipParam.dcn.surfaceFormat != newFlipParam.dcn.surfaceFormat
             || savedFlip->flipParam.dcn.surfaceRotation != newFlipParam.dcn.surfaceRotation
             || savedFlip->flipParam.dcn.surfacePitch != newFlipParam.dcn.surfacePitch

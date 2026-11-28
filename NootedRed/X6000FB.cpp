@@ -616,7 +616,9 @@ void* X6000FB::wrapCreateObjectInfo(void* const helper, const UInt32 tableOffset
     if (ret == nullptr) { return ret; }
 
     const auto infoTable = getMember<DispObjInfoTableV1*>(ret, 0x28);
-    const auto n         = infoTable->pathCount;
+    if (infoTable == nullptr) { return ret; }
+
+    const auto n = infoTable->pathCount;
     for (UInt8 i = 0, j = 0; i < n; i++) {
         // Skip invalid device tags
         if (infoTable->paths[i].devTag == 0) { infoTable->pathCount--; }

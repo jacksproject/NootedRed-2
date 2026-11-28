@@ -75,7 +75,6 @@ public:
     auto  getFbOffset() const { return fbOffset; }              // TODO: Remove!
 
     bool isSmoothFlipEnabled() const { return this->smoothFlipEnabled; }
-    void setSmoothFlipEnabled(const bool enabled) { this->smoothFlipEnabled = enabled; }
 
     void init();
     void hwLateInit();        // TODO: Remove!
