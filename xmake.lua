@@ -1,5 +1,23 @@
--- xmake.lua for NootedRedOpt (builds a macOS kernel extension bundle with Lilu + MacKernelSDK)
+-- xmake.lua for NootedRedOpt (handles nested Lilu/Lilu or flat Lilu layout)
 add_rules("mode.debug", "mode.release")
+
+local function lilu_root()
+    if os.isdir("Lilu/Lilu/Headers") then
+        return "Lilu/Lilu"
+    elseif os.isdir("Lilu/Headers") then
+        return "Lilu"
+    end
+    return "Lilu/Lilu"
+end
+
+local function mackernelsdk_headers()
+    if os.isdir("MacKernelSDK/Headers") then
+        return "MacKernelSDK/Headers"
+    elseif os.isdir("Lilu/MacKernelSDK/Headers") then
+        return "Lilu/MacKernelSDK/Headers"
+    end
+    return "MacKernelSDK/Headers"
+end
 
 target("NootedRedOpt")
     set_kind("binary")
@@ -7,16 +25,18 @@ target("NootedRedOpt")
     set_arch("x86_64")
     set_toolchains("xcode")
     add_defines("MODULE_VERSION=1.0.0", "PRODUCT_NAME=NootedRedOpt")
-    add_includedirs(
-        "NootedRedOpt",
-        "Lilu/Lilu",
-        "Lilu/Lilu/Headers",
-        "MacKernelSDK/Headers"
-    )
+    on_load(function (target)
+        local lroot = lilu_root()
+        local sdk_inc = mackernelsdk_headers()
+        target:add("includedirs", "NootedRedOpt", lroot, path.join(lroot, "Headers"), sdk_inc)
+        local pstart = path.join(lroot, "Library", "plugin_start.cpp")
+        if os.isfile(pstart) then
+            target:add("files", pstart)
+        end
+    end)
     add_files(
         "NootedRedOpt/NootedRedOpt.cpp",
-        "NootedRedOpt/PluginStart.cpp",
-        "Lilu/Lilu/Library/plugin_start.cpp"
+        "NootedRedOpt/PluginStart.cpp"
     )
     add_cxflags(
         "-mkernel",
