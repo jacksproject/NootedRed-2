@@ -57,6 +57,19 @@ local function find_sdk_headers(sdk_root)
     return nil
 end
 
+local function strip_libz(flags)
+    if type(flags) ~= "table" then
+        return flags
+    end
+    local cleaned = {}
+    for _, flag in ipairs(flags) do
+        if flag ~= "-lz" and flag ~= "-l:libz.tbd" and flag ~= "-l:libz.dylib" and not tostring(flag):match("^%-l:libz%.") then
+            table.insert(cleaned, flag)
+        end
+    end
+    return cleaned
+end
+
 target("NootedRedOpt")
     set_kind("binary")
     set_plat("macosx")
@@ -97,6 +110,25 @@ target("NootedRedOpt")
                     target:add("linkdirs", libdir)
                 end
             end
+        end
+    end)
+    before_link(function (target, opt)
+        local links = target:get("links")
+        if type(links) == "table" then
+            local filtered_links = {}
+            for _, l in ipairs(links) do
+                if l ~= "z" and l ~= "libz" then
+                    table.insert(filtered_links, l)
+                end
+            end
+            target:set("links", filtered_links)
+        end
+        local ldflags = target:get("ldflags")
+        if type(ldflags) == "table" then
+            target:set("ldflags", strip_libz(ldflags), {force = true})
+        end
+        if opt and opt.linkflags then
+            opt.linkflags = strip_libz(opt.linkflags)
         end
     end)
     add_files(

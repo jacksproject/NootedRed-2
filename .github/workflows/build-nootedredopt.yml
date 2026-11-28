@@ -41,12 +41,12 @@ jobs:
 
       - name: Build Debug
         run: |
-          xmake f -p macosx -a x86_64 -m debug -y
+          xmake f -p macosx -a x86_64 -m debug -y -c
           xmake -y
 
       - name: Build Release
         run: |
-          xmake f -p macosx -a x86_64 -m release -y
+          xmake f -p macosx -a x86_64 -m release -y -c
           xmake -y
 
       - name: Package Kext Archives
