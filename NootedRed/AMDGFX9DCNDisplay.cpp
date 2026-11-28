@@ -567,7 +567,6 @@ void AMDRadeonX5000_AMDGFX9DCNDisplay::populateVFT(VFT& vft)
     if (currentKernelVersion() >= MACOS_11) { constants.vftGetFlipOption(vftInner) = getFlipOption; }
 
     if (currentKernelVersion() >= MACOS_26) { return; }
-    if (currentKernelVersion() >= MACOS_13) { return; }
     constants.vftGetCurrentDisplayOffset(vftInner)   = getCurrentDisplayOffset;
     constants.vftSetCurrentDisplayOffset(vftInner)   = setCurrentDisplayOffset;
     constants.vftSetFlipControlRegister(vftInner)    = setFlipControlRegister;
