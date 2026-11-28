@@ -84,6 +84,5 @@ public:
     void hwLateInit();        // TODO: Remove!
     void processPatcher();    // TODO: Remove!
 
-    void   setProp32(const char* key, UInt32 value) const;    // TODO: Remove!
-    UInt32 readReg32(UInt32 reg) const;                       // TODO: Remove!
+    UInt32 readReg32(UInt32 reg) const;    // TODO: Remove!
 };
