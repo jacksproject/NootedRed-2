@@ -15,7 +15,7 @@
 // This work is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// ChefKiss Open Knowledge License for more details.
+// ChefKiss Open Knowledge License for details.
 //
 // You should have received a copy of the ChefKiss Open Knowledge License
 // along with this work.  If not, see https://git.chefkiss.dev/ChefKiss/OpenKnowledge/raw/branch/master/LICENSE-v2.md.
@@ -332,15 +332,16 @@ void X6000FB::processKext(KernelPatcher& patcher, size_t id, mach_vm_address_t s
                    "Failed to solve IRQMGR_ReadRegister");
     }
 
-    const PenguinWizardry::MaskedLookupPatch patch{&kextRadeonX6000Framebuffer, kPopulateDeviceInfoOriginal,
-                                                   kPopulateDeviceInfoMask,     kPopulateDeviceInfoPatched,
-                                                   kPopulateDeviceInfoMask,     1};
-    PANIC_COND(!patch.apply(patcher, slide, size), "X6000FB", "Failed to apply populateDeviceInfo patch");
+    const PenguinWizardry::MaskedLookupPatch devInfoPatch{&kextRadeonX6000Framebuffer, kPopulateDeviceInfoOriginal,
+                                                          kPopulateDeviceInfoMask,     kPopulateDeviceInfoPatched,
+                                                          kPopulateDeviceInfoMask,     1};
+    PANIC_COND(!devInfoPatch.apply(patcher, slide, size), "X6000FB", "Failed to apply populateDeviceInfo patch");
 
     if (NRed::singleton().getAttributes().isRenoir()) {
-        const PenguinWizardry::MaskedLookupPatch patch{&kextRadeonX6000Framebuffer, kInitializeDmcubServices1Original,
-                                                       kInitializeDmcubServices1Patched, 1};
-        PANIC_COND(!patch.apply(patcher, slide, size), "X6000FB",
+        const PenguinWizardry::MaskedLookupPatch dmcubFamilyPatch{&kextRadeonX6000Framebuffer,
+                                                                  kInitializeDmcubServices1Original,
+                                                                  kInitializeDmcubServices1Patched, 1};
+        PANIC_COND(!dmcubFamilyPatch.apply(patcher, slide, size), "X6000FB",
                    "Failed to apply initializeDmcubServices family id patch");
         if (currentKernelVersion() <= MACOS_10_15_X) {
             const PenguinWizardry::MaskedLookupPatch patches[] = {
@@ -356,16 +357,17 @@ void X6000FB::processKext(KernelPatcher& patcher, size_t id, mach_vm_address_t s
                        "Failed to apply AmdDalDmcubService and AmdDalServices::initialize patches (10.15)");
         }
         else if (currentKernelVersion() >= MACOS_14_4) {
-            const PenguinWizardry::MaskedLookupPatch patch{&kextRadeonX6000Framebuffer,
-                                                           kInitializeDmcubServices2Original1404,
-                                                           kInitializeDmcubServices2Patched1404, 1};
-            PANIC_COND(!patch.apply(patcher, slide, size), "X6000FB",
+            const PenguinWizardry::MaskedLookupPatch dmcubAsicPatch1404{&kextRadeonX6000Framebuffer,
+                                                                      kInitializeDmcubServices2Original1404,
+                                                                      kInitializeDmcubServices2Patched1404, 1};
+            PANIC_COND(!dmcubAsicPatch1404.apply(patcher, slide, size), "X6000FB",
                        "Failed to apply initializeDmcubServices ASIC patch (14.4+)");
         }
         else {
-            const PenguinWizardry::MaskedLookupPatch patch{
-                &kextRadeonX6000Framebuffer, kInitializeDmcubServices2Original, kInitializeDmcubServices2Patched, 1};
-            PANIC_COND(!patch.apply(patcher, slide, size), "X6000FB",
+            const PenguinWizardry::MaskedLookupPatch dmcubAsicPatch{&kextRadeonX6000Framebuffer,
+                                                                  kInitializeDmcubServices2Original,
+                                                                  kInitializeDmcubServices2Patched, 1};
+            PANIC_COND(!dmcubAsicPatch.apply(patcher, slide, size), "X6000FB",
                        "Failed to apply initializeDmcubServices ASIC patch");
         }
     }
