@@ -29,7 +29,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends curl ca-certificates git unzip zip p7zip-full build-essential clang llvm lld
-          curl -fsSL https://xmake.io/shget.text | bash -s -- -y
+          curl -fsSL https://xmake.io/shget.text | bash -s -- master || sudo apt-get install -y --no-install-recommends xmake
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Clone AppleForge
