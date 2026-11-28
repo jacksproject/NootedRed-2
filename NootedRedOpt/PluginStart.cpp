@@ -44,5 +44,7 @@ PluginConfiguration ADDPR(config) {
     0,
     nullptr,
     0,
+    nullptr,
+    0,
     pluginStart
 };
