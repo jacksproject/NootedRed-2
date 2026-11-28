@@ -41,11 +41,13 @@ jobs:
 
       - name: Build Debug
         run: |
+          rm -rf build .xmake
           xmake f -p macosx -a x86_64 -m debug -y -c
           xmake -y
 
       - name: Build Release
         run: |
+          rm -rf build .xmake
           xmake f -p macosx -a x86_64 -m release -y -c
           xmake -y
 

@@ -57,17 +57,31 @@ local function find_sdk_headers(sdk_root)
     return nil
 end
 
-local function strip_libz(flags)
-    if type(flags) ~= "table" then
-        return flags
+local function is_libz_item(val)
+    local s = tostring(val or "")
+    return s == "z" or s == "libz" or s == "-lz" or s == "-l:libz.tbd" or s == "-l:libz.dylib" or s:match("^%-l:libz%.") ~= nil
+end
+
+local function strip_libz_list(items)
+    if type(items) ~= "table" then
+        return items
     end
     local cleaned = {}
-    for _, flag in ipairs(flags) do
-        if flag ~= "-lz" and flag ~= "-l:libz.tbd" and flag ~= "-l:libz.dylib" and not tostring(flag):match("^%-l:libz%.") then
-            table.insert(cleaned, flag)
+    for _, item in ipairs(items) do
+        if not is_libz_item(item) then
+            table.insert(cleaned, item)
         end
     end
     return cleaned
+end
+
+local function sanitize_target_libz(target, opt)
+    target:set("links", strip_libz_list(target:get("links") or {}), {force = true})
+    target:set("ldflags", strip_libz_list(target:get("ldflags") or {}), {force = true})
+    target:set("shflags", strip_libz_list(target:get("shflags") or {}), {force = true})
+    if opt and type(opt.linkflags) == "table" then
+        opt.linkflags = strip_libz_list(opt.linkflags)
+    end
 end
 
 target("NootedRedOpt")
@@ -111,25 +125,11 @@ target("NootedRedOpt")
                 end
             end
         end
+
+        sanitize_target_libz(target, nil)
     end)
     before_link(function (target, opt)
-        local links = target:get("links")
-        if type(links) == "table" then
-            local filtered_links = {}
-            for _, l in ipairs(links) do
-                if l ~= "z" and l ~= "libz" then
-                    table.insert(filtered_links, l)
-                end
-            end
-            target:set("links", filtered_links)
-        end
-        local ldflags = target:get("ldflags")
-        if type(ldflags) == "table" then
-            target:set("ldflags", strip_libz(ldflags), {force = true})
-        end
-        if opt and opt.linkflags then
-            opt.linkflags = strip_libz(opt.linkflags)
-        end
+        sanitize_target_libz(target, opt)
     end)
     add_files(
         "NootedRedOpt/NootedRedOpt.cpp",
