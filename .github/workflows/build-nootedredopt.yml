@@ -33,7 +33,7 @@ jobs:
             rm -rf Lilu
             git clone --depth=1 https://github.com/acidanthera/Lilu.git
           fi
-          if [ ! -d "MacKernelSDK/Headers" ]; then
+          if [ ! -d "MacKernelSDK/Headers" ] && [ ! -f "MacKernelSDK/kern/assert.h" ]; then
             rm -rf MacKernelSDK
             git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git
           fi

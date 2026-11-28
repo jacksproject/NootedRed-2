@@ -15,26 +15,36 @@ local function find_lilu_root()
             return dir
         end
     end
-    for _, pattern in ipairs({"**/Headers/kern_api.hpp"}) do
-        for _, match in ipairs(os.files(pattern)) do
-            return path.directory(path.directory(match))
-        end
+    for _, match in ipairs(os.files("**/Headers/kern_api.hpp")) do
+        return path.directory(path.directory(match))
     end
     return nil
 end
 
-local function find_sdk_headers()
+local function find_sdk_headers(lroot)
     local candidates = {
         "MacKernelSDK/Headers",
+        "MacKernelSDK",
         "Lilu/MacKernelSDK/Headers",
+        "Lilu/MacKernelSDK",
         "../MacKernelSDK/Headers",
         "../Lilu/MacKernelSDK/Headers",
         "build/MacKernelSDK/Headers",
     }
+    if lroot ~= nil then
+        table.insert(candidates, path.join(lroot, "MacKernelSDK", "Headers"))
+        table.insert(candidates, path.join(path.directory(lroot), "MacKernelSDK", "Headers"))
+    end
     for _, dir in ipairs(candidates) do
-        if os.isdir(dir) and (os.isdir(path.join(dir, "IOKit")) or os.isdir(path.join(dir, "kern"))) then
+        if os.isdir(dir) and (os.isdir(path.join(dir, "IOKit")) or os.isdir(path.join(dir, "kern")) or os.isfile(path.join(dir, "kern", "assert.h"))) then
             return dir
         end
+    end
+    for _, match in ipairs(os.files("**/IOKit/IOService.h")) do
+        return path.directory(path.directory(match))
+    end
+    for _, match in ipairs(os.files("**/kern/assert.h")) do
+        return path.directory(path.directory(match))
     end
     return nil
 end
@@ -47,7 +57,7 @@ target("NootedRedOpt")
     add_defines("MODULE_VERSION=1.0.0", "PRODUCT_NAME=NootedRedOpt")
     on_load(function (target)
         local lroot = find_lilu_root()
-        local sdk_inc = find_sdk_headers()
+        local sdk_inc = find_sdk_headers(lroot)
 
         target:add("includedirs", "NootedRedOpt")
 
