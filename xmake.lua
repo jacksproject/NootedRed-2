@@ -1,22 +1,42 @@
--- xmake.lua for NootedRedOpt (handles nested Lilu/Lilu or flat Lilu layout)
+-- xmake.lua for NootedRedOpt (builds NootedRedOpt.kext with Lilu + MacKernelSDK)
 add_rules("mode.debug", "mode.release")
 
-local function lilu_root()
-    if os.isdir("Lilu/Lilu/Headers") then
-        return "Lilu/Lilu"
-    elseif os.isdir("Lilu/Headers") then
-        return "Lilu"
+local function find_lilu_root()
+    local candidates = {
+        "Lilu/Lilu",
+        "Lilu",
+        "../Lilu/Lilu",
+        "../Lilu",
+        "build/Lilu/Lilu",
+        "build/Lilu",
+    }
+    for _, dir in ipairs(candidates) do
+        if os.isfile(path.join(dir, "Headers", "kern_api.hpp")) then
+            return dir
+        end
     end
-    return "Lilu/Lilu"
+    for _, pattern in ipairs({"**/Headers/kern_api.hpp"}) do
+        for _, match in ipairs(os.files(pattern)) do
+            return path.directory(path.directory(match))
+        end
+    end
+    return nil
 end
 
-local function mackernelsdk_headers()
-    if os.isdir("MacKernelSDK/Headers") then
-        return "MacKernelSDK/Headers"
-    elseif os.isdir("Lilu/MacKernelSDK/Headers") then
-        return "Lilu/MacKernelSDK/Headers"
+local function find_sdk_headers()
+    local candidates = {
+        "MacKernelSDK/Headers",
+        "Lilu/MacKernelSDK/Headers",
+        "../MacKernelSDK/Headers",
+        "../Lilu/MacKernelSDK/Headers",
+        "build/MacKernelSDK/Headers",
+    }
+    for _, dir in ipairs(candidates) do
+        if os.isdir(dir) and (os.isdir(path.join(dir, "IOKit")) or os.isdir(path.join(dir, "kern"))) then
+            return dir
+        end
     end
-    return "MacKernelSDK/Headers"
+    return nil
 end
 
 target("NootedRedOpt")
@@ -26,12 +46,25 @@ target("NootedRedOpt")
     set_toolchains("xcode")
     add_defines("MODULE_VERSION=1.0.0", "PRODUCT_NAME=NootedRedOpt")
     on_load(function (target)
-        local lroot = lilu_root()
-        local sdk_inc = mackernelsdk_headers()
-        target:add("includedirs", "NootedRedOpt", lroot, path.join(lroot, "Headers"), sdk_inc)
-        local pstart = path.join(lroot, "Library", "plugin_start.cpp")
-        if os.isfile(pstart) then
-            target:add("files", pstart)
+        local lroot = find_lilu_root()
+        local sdk_inc = find_sdk_headers()
+
+        target:add("includedirs", "NootedRedOpt")
+
+        if lroot ~= nil then
+            target:add("includedirs", lroot, path.join(lroot, "Headers"))
+            local pstart = path.join(lroot, "Library", "plugin_start.cpp")
+            if os.isfile(pstart) then
+                target:add("files", pstart)
+            end
+        else
+            raise("Could not locate Lilu headers (kern_api.hpp). Ensure Lilu is cloned or present in the workspace.")
+        end
+
+        if sdk_inc ~= nil then
+            target:add("includedirs", sdk_inc)
+        else
+            raise("Could not locate MacKernelSDK/Headers. Ensure MacKernelSDK is cloned or present in the workspace.")
         end
     end)
     add_files(

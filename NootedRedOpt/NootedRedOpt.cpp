@@ -2,13 +2,6 @@
 // Companion optimization kext that waits for NootedRed / IGPU and applies safe Tahoe tuning.
 
 #include "NootedRedOpt.hpp"
-#include <Headers/kern_iokit.hpp>
-#include <Headers/kern_util.hpp>
-#include <IOKit/IOLib.h>
-#include <IOKit/IOReturn.h>
-#include <IOKit/graphics/IOFramebuffer.h>
-#include <IOKit/graphics/IOGraphicsTypes.h>
-#include <kern/clock.h>
 
 #define super IOService
 
@@ -76,7 +69,7 @@ static void applyFramebuffer60HzHints() {
             uintptr_t currentAttr = 0;
             if (fb->getAttributeForConnection(0, kOptRefreshAttr, &currentAttr) == kIOReturnSuccess) {
                 if (optVerboseLogs) {
-                    DBGLOG("NRedOpt", "Framebuffer %p connection 0 attr 'refr': 0x%lx", fb, currentAttr);
+                    DBGLOG("NRedOpt", "Framebuffer %p connection 0 refresh attr 'refr': 0x%lx", fb, currentAttr);
                 }
             }
         }

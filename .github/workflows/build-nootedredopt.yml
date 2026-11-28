@@ -28,13 +28,16 @@ jobs:
 
       - name: Fetch Lilu and MacKernelSDK
         run: |
-          if [ ! -d "Lilu/Headers" ] && [ ! -d "Lilu/Lilu/Headers" ]; then
+          set -euo pipefail
+          if [ ! -f "Lilu/Headers/kern_api.hpp" ] && [ ! -f "Lilu/Lilu/Headers/kern_api.hpp" ]; then
             rm -rf Lilu
             git clone --depth=1 https://github.com/acidanthera/Lilu.git
           fi
           if [ ! -d "MacKernelSDK/Headers" ]; then
+            rm -rf MacKernelSDK
             git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git
           fi
+          ls -la Lilu MacKernelSDK
 
       - name: Build Debug
         run: |

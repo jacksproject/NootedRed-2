@@ -4,9 +4,17 @@
 #pragma once
 
 #include <Headers/kern_api.hpp>
+#include <Headers/kern_iokit.hpp>
 #include <Headers/kern_patcher.hpp>
+#include <Headers/kern_util.hpp>
+#include <Headers/plugin_start.hpp>
+#include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
+#include <IOKit/IOReturn.h>
+#include <IOKit/graphics/IOFramebuffer.h>
+#include <IOKit/graphics/IOGraphicsTypes.h>
 #include <IOKit/pci/IOPCIDevice.h>
+#include <kern/clock.h>
 
 class NootedRedOpt final : public IOService {
     OSDeclareDefaultStructors(NootedRedOpt)

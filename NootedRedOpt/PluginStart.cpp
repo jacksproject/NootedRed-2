@@ -2,8 +2,6 @@
 // Lilu plugin entry point for NootedRedOpt
 
 #include "NootedRedOpt.hpp"
-#include <Headers/kern_api.hpp>
-#include <Headers/plugin_start.hpp>
 
 static const char* kNootedRedBundleIds[] = {
     "me.chefkiss.NootedRed",
