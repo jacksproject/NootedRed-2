@@ -40,5 +40,9 @@ PluginConfiguration ADDPR(config) {
     xStringify(PRODUCT_NAME),
     parseModuleVersion(xStringify(MODULE_VERSION)),
     LiluAPI::AllowNormal | LiluAPI::AllowSafeMode | LiluAPI::AllowInstallerRecovery,
+    nullptr,
+    0,
+    nullptr,
+    0,
     pluginStart
 };
